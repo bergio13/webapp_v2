@@ -1,4 +1,4 @@
-import importlib
+import socket
 from types import SimpleNamespace
 
 import pytest
@@ -32,6 +32,12 @@ class FakeQuery:
     def delete(self, *args, **kwargs):
         return self
 
+    def ilike(self, *args, **kwargs):
+        return self
+
+    def limit(self, *args, **kwargs):
+        return self
+
     def single(self):
         return self
 
@@ -44,36 +50,46 @@ class FakeSupabaseClient:
         return FakeQuery()
 
 
-@pytest.fixture
-def app_module(monkeypatch):
-    # Minimal env for importing app/database without real external services.
-    monkeypatch.setenv("SUPABASEURL", "https://example.supabase.co")
-    monkeypatch.setenv("SUPABASEKEY", "test-key")
-    monkeypatch.setenv("FLASK_SECRET_KEY", "test-secret")
-    monkeypatch.setenv("TMDB_API_KEY", "test-tmdb")
-    monkeypatch.setenv("EMAIL_PROVIDER", "gmail")
-    monkeypatch.setenv("KINETO_MAIL_PASSWORD", "test-mail-password")
-    monkeypatch.setenv("OPENROUTER_API_KEY", "test-openrouter-key")
-    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
-
+def pytest_configure(config):
+    # Configure the application before test modules import it during collection.
+    import dotenv
     import supabase
 
-    monkeypatch.setattr(supabase, "create_client", lambda *_args, **_kwargs: FakeSupabaseClient())
+    patch = pytest.MonkeyPatch()
+    config.add_cleanup(patch.undo)
+    patch.setenv("SUPABASEURL", "https://example.supabase.co")
+    patch.setenv("SUPABASEKEY", "test-key")
+    patch.setenv("FLASK_SECRET_KEY", "test-secret")
+    patch.setenv("TMDB_API_KEY", "test-tmdb")
+    patch.setenv("OPENROUTER_API_KEY", "test-openrouter-key")
+    patch.delenv("GEMINI_API_KEY", raising=False)
+    patch.delenv("OPENROUTER_SETTINGS_FILE", raising=False)
+    patch.delenv("RENDER_EXTERNAL_URL", raising=False)
+    patch.delenv("BASE_URL", raising=False)
+    patch.setattr(dotenv, "load_dotenv", lambda *args, **kwargs: False)
+    patch.setattr(supabase, "create_client", lambda *args, **kwargs: FakeSupabaseClient())
 
-    import database
+    def unexpected_network(*args, **kwargs):
+        pytest.fail("Unexpected network access. Mock the external service in the test.")
 
-    importlib.reload(database)
+    patch.setattr(socket, "getaddrinfo", unexpected_network)
+    patch.setattr(socket.socket, "connect", unexpected_network)
+    patch.setattr(socket.socket, "connect_ex", unexpected_network)
 
+
+@pytest.fixture
+def app_module():
     import app as webapp
 
-    importlib.reload(webapp)
+    with webapp.app.app_context():
+        webapp.cache.clear()
     return webapp
 
 
 @pytest.fixture
-def client(app_module):
+def client(app_module, monkeypatch):
     app = app_module.app
-    app.config["TESTING"] = True
-    app.config["WTF_CSRF_ENABLED"] = False
+    monkeypatch.setitem(app.config, "TESTING", True)
+    monkeypatch.setitem(app.config, "WTF_CSRF_ENABLED", False)
     with app.test_client() as test_client:
         yield test_client

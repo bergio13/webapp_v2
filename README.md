@@ -1,6 +1,6 @@
 # Kineto
 
-Kineto is an open-source Flask web app to track watched movies and TV shows, browse stats, and explore recommendations.
+Kineto is a Flask web app to track watched movies and TV shows, browse stats, and explore recommendations.
 
 Live app: [https://lista-film-v2.onrender.com](https://lista-film-v2.onrender.com)
 
@@ -20,10 +20,11 @@ Live app: [https://lista-film-v2.onrender.com](https://lista-film-v2.onrender.co
 - Jinja templates
 - Vanilla JavaScript and CSS
 
-## Open Source Note
+## License
 
-This repository is public as a real project/codebase reference.
-It is not maintained as a strict reproducibility package.
+Kineto's own code in this version is available under the [PolyForm Noncommercial License 1.0.0](LICENSE). Commercial use outside the license's permitted purposes requires separate permission from the copyright holder.
+
+Versions already released under MIT retain their original terms. See [Third-party notices](THIRD_PARTY_NOTICES.md) for the prior MIT notice that accompanies separately licensed material.
 
 ## Run Locally (Optional)
 
@@ -57,6 +58,26 @@ python app.py
 ```
 
 Open [http://127.0.0.1:5000](http://127.0.0.1:5000)
+
+## Quality Checks
+
+GitHub Actions runs the checks on pull requests and pushes to `main`. CI uses Python 3.10
+to match the deployed runtime. The tests use fake credentials, fake services, and synthetic
+data. They can run without a local `.env` and fail if a test attempts an external connection.
+
+Run the same checks from the repository root with Python and Node.js 24 installed:
+
+```powershell
+python -m pip install -r requirements.txt -r requirements-dev.txt
+python -m pip check
+python -m ruff check .
+python -m pytest
+Get-ChildItem static/js/*.js | ForEach-Object {
+    node --check $_.FullName
+    if ($LASTEXITCODE -ne 0) { throw "JavaScript syntax check failed for $_" }
+}
+node --test tests/service_worker.test.cjs
+```
 
 ## Main Folders
 

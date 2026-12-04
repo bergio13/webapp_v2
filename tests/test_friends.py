@@ -1,4 +1,3 @@
-import pytest
 from app import app
 from flask_login import login_user
 from database import get_enriched_friends, search_users_by_query
@@ -65,7 +64,6 @@ def test_api_unfollow_ajax():
 
 
 def test_friends_activity_cinema_and_rewatch_tags(monkeypatch):
-    from flask import render_template
     test_activity = [
         {'id': 1, 'movie': 'Dune', 'director': 'Denis', 'p_year': 2024, 'rating': 5, 'cinema': 0, 'rewatch': 0, 'tv_show': 0, 'poster': '', 'f_username': 'alice'},
         {'id': 2, 'movie': 'Tenet', 'director': 'Nolan', 'p_year': 2020, 'rating': 4, 'cinema': '0', 'rewatch': '0', 'tv_show': '0', 'poster': '', 'f_username': 'bob'},

@@ -1,8 +1,8 @@
 """Profile blueprint — user profile and raw data endpoints."""
-from flask import Blueprint, flash, jsonify, render_template
+from flask import Blueprint, abort, flash, jsonify, render_template
 from flask_login import current_user, login_required
 
-from database import get_movies, get_user_by_id, get_user_id, load_users_from_username
+from database import get_movies, get_user_by_id, get_user_id, get_user_name
 from utils import build_profile_stats, get_default_profile_stats
 
 profile_bp = Blueprint("profile", __name__)
@@ -14,7 +14,7 @@ profile_bp = Blueprint("profile", __name__)
 
 @profile_bp.route("/users/<name>")
 def show_user_profile(name):
-    return jsonify(load_users_from_username(name))
+    return jsonify(get_user_name(name))
 
 
 @profile_bp.route("/data")
@@ -40,6 +40,9 @@ def list_about_friend(username):
 @login_required
 def profile():
     users = get_user_by_id(current_user.id)
+    if not users:
+        abort(404)
+
     profile_stats = get_default_profile_stats()
     try:
         profile_stats = build_profile_stats(current_user.id)
@@ -54,6 +57,9 @@ def profile():
 @login_required
 def profile_friend(username):
     users = get_user_id(username)
+    if not users:
+        abort(404)
+
     profile_stats = get_default_profile_stats()
     try:
         profile_stats = build_profile_stats(users[0]["id"])

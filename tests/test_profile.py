@@ -1,11 +1,10 @@
 """Tests for profile stats calculation, profile rendering, and CSV export."""
 import csv
 import io
-import pytest
 from flask import render_template
 from flask_login import login_user
 from app import app
-from utils import build_profile_stats, get_default_profile_stats
+from utils import build_profile_stats
 from routes.profile import export_csv
 
 
@@ -111,3 +110,27 @@ def test_api_movies_rating_filter(monkeypatch):
         assert data["total_count"] == 1
         assert data["movies"][0]["rating"] == 2
 
+
+
+def test_public_profile_only_returns_public_fields(client, monkeypatch):
+    monkeypatch.setattr("database._fetch_users_by", lambda *args: [
+        {"id": 7, "username": "movie-fan", "email": "fan@example.com", "password": "stored-hash"},
+    ])
+
+    response = client.get("/users/movie-fan")
+
+    assert response.status_code == 200
+    assert response.get_json() == [{"id": 7, "username": "movie-fan"}]
+
+
+def test_missing_friend_profile_returns_404(monkeypatch):
+    from werkzeug.exceptions import NotFound
+
+    import pytest
+    from routes.profile import profile_friend
+
+    monkeypatch.setattr("routes.profile.get_user_id", lambda username: [])
+    with app.test_request_context("/profile/missing"):
+        login_user(MockUser())
+        with pytest.raises(NotFound):
+            profile_friend("missing")

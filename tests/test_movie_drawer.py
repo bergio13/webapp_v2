@@ -1,5 +1,4 @@
 """Tests for the In-App Movie Detail Drawer and /api/media_details endpoint."""
-import pytest
 from app import app
 from services import tmdb_service
 
@@ -92,3 +91,13 @@ def test_api_media_details_route_success(monkeypatch):
         assert data["success"] is True
         assert data["title"] == "Mock Film"
         assert data["trailer"]["key"] == "testkey"
+
+
+def test_media_details_keeps_cached_metadata_free_of_user_status(client, monkeypatch):
+    details = {"success": True, "title": "Arrival", "year": 2016}
+    monkeypatch.setattr(tmdb_service, "get_full_media_details", lambda **kwargs: details)
+
+    result = client.get("/api/media_details?title=Arrival").get_json()
+
+    assert result["user_status"] == {"is_watched": False, "is_authenticated": False}
+    assert "user_status" not in details

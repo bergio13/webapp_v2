@@ -1,4 +1,3 @@
-import pytest
 from app import app
 from flask_login import login_user
 from database import get_taste_match
@@ -27,19 +26,23 @@ def test_get_taste_match_structure():
     assert "agreement_rate" in match
     assert "harsher_critic" in match
 
-def test_get_taste_match_shared_pair():
-    # User 15 and 16 have multiple shared movies
-    match = get_taste_match(15, 16)
+def test_get_taste_match_shared_pair(monkeypatch):
+    movie = {"movie": "Arrival", "director": "Denis Villeneuve", "p_year": 2016, "genre": "Sci-Fi"}
+    libraries = {1: [dict(movie, rating=5)], 2: [dict(movie, rating=4)]}
+    monkeypatch.setattr("database.get_movies", libraries.__getitem__)
+
+    match = get_taste_match(1, 2)
     assert match["shared_count"] > 0
     assert len(match["shared_movies"]) == match["shared_count"]
     assert 0 <= match["match_percent"] <= 100
     assert 0 <= match["agreement_rate"] <= 100
 
-def test_compare_route_renders():
-    with app.test_request_context('/compare/Luckosky'):
+def test_compare_route_renders(monkeypatch):
+    monkeypatch.setattr("routes.social.get_user_name", lambda username: [{"id": 2, "username": username}])
+    with app.test_request_context('/compare/film-fan'):
         login_user(MockUser())
         from routes.social import compare_taste
-        html = compare_taste('Luckosky')
+        html = compare_taste('film-fan')
         assert "TASTE_SYNC_PROTOCOL.db" in html
         assert "SYNC INDEX" in html
         assert "SHARED FILMS" in html

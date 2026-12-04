@@ -1,5 +1,5 @@
 """Watchlist blueprint — personal and shared watchlists."""
-from flask import Blueprint, flash, jsonify, redirect, render_template, request, session
+from flask import Blueprint, current_app, flash, redirect, render_template, request, session
 from flask_login import current_user, login_required
 
 from database import (
@@ -96,8 +96,7 @@ def add_item():
             flash("Error accessing watchlist", "error")
             
         return redirect(redirect_url)
-    except Exception as e:
-        from flask import current_app
+    except Exception:
         current_app.logger.exception("Error adding to watchlist")
         flash("Something went wrong", "error")
         friend_id = request.form.get("friend_id")
@@ -106,13 +105,21 @@ def add_item():
 @watchlist_bp.route("/watchlist/remove", methods=["POST"])
 @login_required
 def remove_item():
-    item_id = request.form.get("item_id")
-    friend_id = request.form.get("friend_id") # to know where to redirect
-    
-    if item_id:
-        remove_from_watchlist(item_id)
-        flash("Removed from watchlist", "success")
-        
+    item_id = request.form.get("item_id", type=int)
+    friend_id = request.form.get("friend_id", type=int)
+
+    if item_id and item_id > 0:
+        try:
+            if remove_from_watchlist(item_id, current_user.id):
+                flash("Removed from watchlist", "success")
+            else:
+                flash("Watchlist item not found", "error")
+        except Exception:
+            current_app.logger.exception("Error removing watchlist item")
+            flash("Could not remove watchlist item", "error")
+    else:
+        flash("A valid watchlist item ID is required", "error")
+
     if friend_id:
         return redirect(f"/watchlist/shared/{friend_id}")
     return redirect("/watchlist")

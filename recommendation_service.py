@@ -1,3 +1,5 @@
+import json
+import math
 import os
 import random
 import re
@@ -424,8 +426,14 @@ def build_user_watch_history_summary(
     total_movies = len(ordered_movies)
 
     recent_pool = ordered_movies[:24]
-    rated_movies = [movie for movie in ordered_movies if isinstance(movie.get("rating"), (int, float))]
-    top_rated_pool = sorted(rated_movies, key=lambda x: x.get("rating", 0), reverse=True)
+    def sentiment_rating(movie):
+        rating = movie.get("rating")
+        if not isinstance(rating, (int, float)) or not 1 <= rating <= 10:
+            return 0
+        return math.ceil(rating / 2) if rating > 5 else rating
+
+    rated_movies = [movie for movie in ordered_movies if sentiment_rating(movie)]
+    top_rated_pool = sorted(rated_movies, key=sentiment_rating, reverse=True)
 
     selected_movies = []
     selected_keys = set()
@@ -464,21 +472,15 @@ def build_user_watch_history_summary(
     )
     sentiment_map = {1: "Trash (1/5)", 2: "Skippable (2/5)", 3: "Mid (3/5)", 4: "Great (4/5)", 5: "Masterpiece (5/5)"}
     for idx, movie in enumerate(selected_movies, 1):
-        raw_r = movie.get("rating")
-        r_val = int(raw_r) if isinstance(raw_r, (int, float)) else None
-        if r_val and r_val > 5:
-            r_val = math.ceil(r_val / 2.0)
-        rating_text = sentiment_map.get(r_val, "unrated") if r_val else "unrated"
+        rating_text = sentiment_map.get(int(sentiment_rating(movie)), "unrated")
         summary += (
             f"{idx}. {movie['movie']} ({movie['p_year']}) | "
             f"dir: {movie['director']} | genres: {movie['genre']} | rating: {rating_text}\n"
         )
 
-    rated_selected_movies = [movie for movie in selected_movies if isinstance(movie.get("rating"), (int, float))]
+    ratings = [rating for movie in selected_movies if (rating := sentiment_rating(movie))]
     if selected_movies:
-        avg_rating = 0
-        if rated_selected_movies:
-            avg_rating = sum(movie["rating"] for movie in rated_selected_movies) / len(rated_selected_movies)
+        avg_rating = sum(ratings) / len(ratings) if ratings else 0
         genres = {}
         for movie in selected_movies:
             if movie["genre"]:
@@ -921,10 +923,6 @@ Format:
 
 Generate exactly 12 diverse candidates matching the user prompt and format ({media_type})."""
 
-    import json
-    import requests
-    import re
-
     candidates = []
     gemini_api_key = os.environ.get("GEMINI_API_KEY")
 
@@ -1139,10 +1137,6 @@ Return ONLY a valid JSON array:
 [
   {{"title": "Title", "year": "2023", "director": "Director/Creator"}}
 ]"""
-
-    import json
-    import requests
-    import re
 
     candidates = []
     gemini_api_key = os.environ.get("GEMINI_API_KEY")
@@ -1384,7 +1378,7 @@ Avoid recommending exact title+year combinations already listed in watch history
                 if resp.status_code == 200:
                     response_text = _extract_openrouter_message_text(resp.json())
                     if response_text and response_text.strip():
-                        return format_ai_recommendation(response_text)
+                        return format_ai_response_to_html(response_text, watched_lookup=watched_lookup)
             except Exception as e:
                 if logger:
                     logger.warning(f"Gemini API non-stream ({g_model}) failed: {e}")
@@ -1529,7 +1523,7 @@ Avoid recommending exact title+year combinations already listed in watch history
         _log_exception(logger, "Error getting AI recommendations from OpenRouter: %s", exc)
         return (
             "<p>Sorry, I couldn't generate recommendations at the moment.</p>"
-            f"<p><strong>Error:</strong> {str(exc)}</p>"
+            f"<p><strong>Error:</strong> {escape(str(exc))}</p>"
         )
 
 

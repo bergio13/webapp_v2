@@ -254,17 +254,15 @@
     if (data.trailer && data.trailer.embed_url) {
       const embedUrl = data.trailer.embed_url.replace(/autoplay=1/g, "autoplay=0");
       trailerSectionEl.style.display = "block";
-      trailerFrameWrapperEl.innerHTML = `
-        <iframe
-          src="${embedUrl}"
-          title="${data.title} Trailer"
-          frameborder="0"
-          allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-          allowfullscreen
-          loading="lazy"
-          class="drawer-trailer-iframe"
-        ></iframe>
-      `;
+      const frame = document.createElement("iframe");
+      frame.src = embedUrl;
+      frame.title = data.title + " Trailer";
+      frame.setAttribute("frameborder", "0");
+      frame.allow = "accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share";
+      frame.allowFullscreen = true;
+      frame.loading = "lazy";
+      frame.className = "drawer-trailer-iframe";
+      trailerFrameWrapperEl.replaceChildren(frame);
     } else {
       trailerSectionEl.style.display = "none";
       trailerFrameWrapperEl.innerHTML = "";
@@ -400,7 +398,10 @@
     if (!skeletonEl || !bodyEl) return;
     skeletonEl.style.display = "none";
     bodyEl.style.display = "block";
-    overviewEl.innerHTML = `<span style="color: var(--color-danger, #ff6b6b)">[ERROR] ${msg}</span>`;
+    const message = document.createElement("span");
+    message.style.color = "var(--color-danger, #ff6b6b)";
+    message.textContent = "[ERROR] " + msg;
+    overviewEl.replaceChildren(message);
     trailerSectionEl.style.display = "none";
     castSectionEl.style.display = "none";
     flatrateBlockEl.style.display = "none";

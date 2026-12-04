@@ -1,24 +1,18 @@
-/**
- * Kineto PWA Service Worker
- * Version: 1.0.0
- * 
- * Provides offline resilience, static asset caching, and fast navigation.
- */
+/** Kineto service worker. Cache the offline page and public assets. */
 
-const CACHE_NAME_STATIC = "kineto-static-v1.0.0";
-const CACHE_NAME_RUNTIME = "kineto-runtime-v1.0.0";
-const CACHE_NAME_IMAGES = "kineto-images-v1.0.0";
+const CACHE_NAME_STATIC = "kineto-static-v1.0.1";
+const CACHE_NAME_IMAGES = "kineto-images-v1.0.1";
+const OFFLINE_URL = new URL("/offline", self.location.origin).href;
 
 const PRECACHE_ASSETS = [
-  "/",
-  "/offline",
   "/manifest.json",
-  "/static/css/style.css?v=5.3",
+  "/static/css/style.css?v=5.6",
   "/static/css/partials/_tokens.css",
   "/static/css/partials/_base.css",
   "/static/css/partials/_nav.css",
   "/static/css/partials/_components.css",
   "/static/css/partials/_pages.css",
+  "/static/css/partials/_analytics.css",
   "/static/css/partials/_themes.css",
   "/static/icons/icon-192x192.png",
   "/static/icons/icon-512x512.png",
@@ -29,116 +23,59 @@ const PRECACHE_ASSETS = [
   "/static/icona1.png?v=2"
 ];
 
-// Install Event: Precache core shell assets
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME_STATIC).then((cache) => {
-      return cache.addAll(PRECACHE_ASSETS).catch((err) => {
-        console.warn("[Kineto SW] Precache warning:", err);
-      });
-    }).then(() => self.skipWaiting())
+    caches.open(CACHE_NAME_STATIC).then((cache) =>
+      cache.addAll([
+        ...PRECACHE_ASSETS,
+        new Request(OFFLINE_URL, { credentials: "omit" })
+      ])
+    ).then(() => self.skipWaiting())
   );
 });
 
-// Activate Event: Clean up stale cache versions
 self.addEventListener("activate", (event) => {
-  const currentCaches = [CACHE_NAME_STATIC, CACHE_NAME_RUNTIME, CACHE_NAME_IMAGES];
+  const activeCaches = new Set([CACHE_NAME_STATIC, CACHE_NAME_IMAGES]);
   event.waitUntil(
-    caches.keys().then((cacheNames) => {
-      return Promise.all(
-        cacheNames.map((cacheName) => {
-          if (!currentCaches.includes(cacheName)) {
-            console.log("[Kineto SW] Removing outdated cache:", cacheName);
-            return caches.delete(cacheName);
-          }
-        })
-      );
-    }).then(() => self.clients.claim())
+    caches.keys().then((names) =>
+      Promise.all(names.filter((name) =>
+        /^kineto-(static|runtime|images)-/.test(name) && !activeCaches.has(name)
+      ).map((name) => caches.delete(name)))
+    ).then(() => self.clients.claim())
   );
 });
 
-// Fetch Event: Intelligent routing
+async function fetchPublicAsset(request, cacheName) {
+  const cache = await caches.open(cacheName);
+  try {
+    const response = await fetch(request);
+    const cacheControl = response.headers.get("Cache-Control") || "";
+    if (response.ok && !response.redirected && !/private|no-store/i.test(cacheControl)) {
+      await cache.put(request, response.clone()).catch(() => {});
+    }
+    return response;
+  } catch {
+    return (await cache.match(request)) || Response.error();
+  }
+}
+
 self.addEventListener("fetch", (event) => {
   const { request } = event;
   const url = new URL(request.url);
 
-  // Skip non-GET requests and browser extensions
-  if (request.method !== "GET" || !url.protocol.startsWith("http")) {
-    return;
-  }
+  if (request.method !== "GET") return;
 
-  // 1. Navigation (HTML Pages) -> Network First with Offline Fallback
   if (request.mode === "navigate") {
-    event.respondWith(
-      fetch(request)
-        .then((response) => {
-          if (response && response.status === 200) {
-            const responseToCache = response.clone();
-            caches.open(CACHE_NAME_RUNTIME).then((cache) => {
-              cache.put(request, responseToCache);
-            });
-          }
-          return response;
-        })
-        .catch(async () => {
-          const cachedResponse = await caches.match(request);
-          if (cachedResponse) {
-            return cachedResponse;
-          }
-          const offlinePage = await caches.match("/offline");
-          return offlinePage || new Response("Offline - Signal Lost", {
-            status: 503,
-            headers: { "Content-Type": "text/html" }
-          });
-        })
-    );
-    return;
-  }
-
-  // 2. TMDB Images / Poster Assets -> Stale While Revalidate
-  if (url.hostname.includes("tmdb.org") || url.pathname.match(/\.(png|jpg|jpeg|webp|gif|svg)$/)) {
-    event.respondWith(
-      caches.open(CACHE_NAME_IMAGES).then(async (cache) => {
-        const cachedResponse = await cache.match(request);
-        const networkFetchPromise = fetch(request).then((networkResponse) => {
-          if (networkResponse && networkResponse.status === 200) {
-            cache.put(request, networkResponse.clone());
-          }
-          return networkResponse;
-        }).catch(() => null);
-
-        return cachedResponse || networkFetchPromise;
+    event.respondWith(fetch(request).catch(async () =>
+      (await (await caches.open(CACHE_NAME_STATIC)).match(OFFLINE_URL)) ||
+      new Response("Offline - Signal Lost", {
+        status: 503,
+        headers: { "Content-Type": "text/plain" }
       })
-    );
-    return;
+    ));
+  } else if (url.origin === self.location.origin && url.pathname.startsWith("/static/")) {
+    event.respondWith(fetchPublicAsset(request, CACHE_NAME_STATIC));
+  } else if (url.origin === "https://image.tmdb.org" && request.destination === "image") {
+    event.respondWith(fetchPublicAsset(request, CACHE_NAME_IMAGES));
   }
-
-  // 3. Static Assets (CSS, JS, Fonts) -> Stale While Revalidate / Cache First
-  if (
-    url.origin === location.origin &&
-    (url.pathname.startsWith("/static/") || url.hostname.includes("googleapis.com") || url.hostname.includes("gstatic.com") || url.hostname.includes("cdnjs.cloudflare.com"))
-  ) {
-    event.respondWith(
-      caches.match(request).then((cachedResponse) => {
-        const fetchPromise = fetch(request).then((networkResponse) => {
-          if (networkResponse && networkResponse.status === 200) {
-            caches.open(CACHE_NAME_STATIC).then((cache) => {
-              cache.put(request, networkResponse.clone());
-            });
-          }
-          return networkResponse;
-        }).catch(() => null);
-
-        return cachedResponse || fetchPromise;
-      })
-    );
-    return;
-  }
-
-  // 4. Default -> Network with Cache Fallback
-  event.respondWith(
-    fetch(request)
-      .then((response) => response)
-      .catch(() => caches.match(request))
-  );
 });

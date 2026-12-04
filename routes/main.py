@@ -445,7 +445,8 @@ def api_media_details():
             country=country
         )
         
-        # Add user library status if authenticated
+        # Keep per-request library status out of the cached TMDB details.
+        details = details.copy()
         if details.get("success") and current_user.is_authenticated:
             try:
                 watched_set = get_watched_title_year_lookup(current_user.id)

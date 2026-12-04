@@ -1,14 +1,9 @@
 """Quick CLI tool to test your email provider configuration from .env."""
 import sys
-import os
-from dotenv import load_dotenv
 
-# Load local .env
-load_dotenv()
-
-from config import Config
 from app import create_app
-from auth.restore import send_email_direct, build_reset_url
+from auth.restore import build_reset_url, send_email_direct
+from config import Config
 
 def main():
     recipient = sys.argv[1] if len(sys.argv) > 1 else None

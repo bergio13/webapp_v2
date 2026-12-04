@@ -4,7 +4,9 @@ Creates and configures the Flask application via the factory function
 ``create_app()``.  Extensions are initialised here so they are bound to the
 correct app instance before any blueprint or request handler runs.
 """
+import importlib.util
 import os
+import pkgutil
 
 from dotenv import load_dotenv
 
@@ -12,9 +14,6 @@ from dotenv import load_dotenv
 load_dotenv()
 
 # Polyfill pkgutil.get_loader for Python 3.14+ compatibility with Flask 2.x
-import importlib.util
-import pkgutil
-
 if not hasattr(pkgutil, "get_loader"):
     def _get_loader(name):
         try:
@@ -25,7 +24,6 @@ if not hasattr(pkgutil, "get_loader"):
     pkgutil.get_loader = _get_loader
 
 from flask import Flask
-from flask_login import current_user
 
 from auth.auth import auth
 from auth.models import User
@@ -39,22 +37,6 @@ from routes.movies import movies_bp
 from routes.profile import profile_bp
 from routes.social import social_bp
 from routes.watchlist import watchlist_bp
-import requests
-from ai_helpers import (
-    OPENROUTER_API_URL,
-    OPENROUTER_MODEL_ID,
-    OPENROUTER_MODEL_FALLBACKS,
-    OPENROUTER_REQUEST_TIMEOUT,
-    OPENROUTER_TOTAL_TIMEOUT,
-    OPENROUTER_MODEL_DEADLINE,
-    OPENROUTER_MAX_ATTEMPTS,
-    get_ai_movie_recommendation,
-    format_ai_response_to_html,
-)
-from utils import (
-    get_user_watch_history_summary,
-    get_watched_title_year_lookup,
-)
 
 
 def create_app(config_class=Config) -> Flask:

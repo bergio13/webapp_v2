@@ -25,9 +25,12 @@ client: Client = create_client(SUPABASE_URL, SUPABASE_KEY)
 
 def _fetch_users_by(column: str = None, value=None):
     """Helper to fetch users dynamically and avoid repeated query logic."""
+    if column is not None and (value is None or value == ""):
+        return []
+
     try:
         query = client.table('users').select('*')
-        if column and value:
+        if column is not None:
             query = query.eq(column, value)
         response = query.execute()
         
@@ -92,10 +95,9 @@ def insert_user(username, email, password):
         raise
 
 def update_user_password(user_id, password):
-    try:
-        client.table('users').update({"password": password}).eq('id', user_id).execute()
-    except Exception as e:
-        logger.error(f"Failed to update password for user {user_id}: {e}")
+    response = client.table('users').update({"password": password}).eq('id', user_id).execute()
+    if not response.data:
+        raise LookupError("Password reset user no longer exists")
 
 def _normalize_flag(val):
     if val in (1, '1', True, 'true', 'True'):
@@ -117,6 +119,7 @@ def insert_movies(title, director, genre, p_year, v_date, rating, rewatch, tv_sh
         client.table('lista').insert(payload).execute()
     except Exception as e:
         logger.error(f"Error inserting movie {title}: {e}")
+        raise
 
 def get_movies(parent_id):
     try:
@@ -270,20 +273,27 @@ def get_yearly_cinema_count(parent_id, year=None):
         logger.error(f"Error fetching yearly cinema count for {parent_id}: {e}")
         return 0
 
-def remove_movie_by_id(movie_id):
-    try:
-        client.table('lista').delete().eq('lista_id', movie_id).execute()
-    except Exception as e:
-        logger.error(f"Error removing movie {movie_id}: {e}")
+def remove_movie_by_id(movie_id, parent_id):
+    response = (
+        client.table('lista').delete().eq('lista_id', movie_id).eq('parent_id', parent_id).execute()
+    )
+    return bool(response.data)
 
-def update_movie(lista_id, movie, director, p_year, rating, poster):
-    try:
-        client.table('lista').update({
-            "movie": movie, "director": director, 
-            "p_year": p_year, "rating": rating, "poster": poster
-        }).eq('lista_id', lista_id).execute()
-    except Exception as e:
-        logger.error(f"Error updating movie {lista_id}: {e}")
+
+def update_movie(lista_id, parent_id, movie, director, p_year, rating, poster, tv_show):
+    payload = {
+        "movie": movie,
+        "director": director,
+        "p_year": p_year,
+        "rating": rating,
+        "poster": poster,
+        "tv_show": _normalize_flag(tv_show),
+    }
+    response = (
+        client.table('lista').update(payload).eq('lista_id', lista_id)
+        .eq('parent_id', parent_id).execute()
+    )
+    return bool(response.data)
 
 # --- DRY Fetching for Ordered Lists ---
 def _get_movies_ordered_by(parent_id, order_column):
@@ -384,7 +394,7 @@ def get_friend_activity(parent_id, limit=20):
         for row in data.data:
             try:
                 v_date_obj = datetime.strptime(row['v_date'], "%Y-%m-%d").date()
-            except:
+            except (TypeError, ValueError):
                 v_date_obj = row['v_date']
                 
             lista_dicts.append({
@@ -519,7 +529,8 @@ def get_taste_match(user_id, friend_id):
         for m in user_movies:
             k = get_primary_key(m)
             r = float(m.get('rating') or 3)
-            if r > 5: r = math.ceil(r / 2)
+            if r > 5:
+                r = math.ceil(r / 2)
             m_copy = dict(m, rating=int(max(1, min(5, round(r)))))
             if k not in user_movies_clean or m_copy['rating'] > user_movies_clean[k]['rating']:
                 user_movies_clean[k] = m_copy
@@ -528,7 +539,8 @@ def get_taste_match(user_id, friend_id):
         for m in friend_movies:
             k = get_primary_key(m)
             r = float(m.get('rating') or 3)
-            if r > 5: r = math.ceil(r / 2)
+            if r > 5:
+                r = math.ceil(r / 2)
             m_copy = dict(m, rating=int(max(1, min(5, round(r)))))
             if k not in friend_movies_clean or m_copy['rating'] > friend_movies_clean[k]['rating']:
                 friend_movies_clean[k] = m_copy
@@ -731,6 +743,7 @@ def insert_token(user_id, token, date):
         client.table('tokens').insert([{'token': token, 'user_id': user_id, 'created_at': date}]).execute()
     except Exception as e:
         logger.error(f"Error inserting token: {e}")
+        raise
 
 def get_token(token):
     try:
@@ -751,6 +764,7 @@ def delete_user_tokens(user_id):
         client.table('tokens').delete().eq('user_id', user_id).execute()
     except Exception as e:
         logger.error(f"Error deleting user tokens: {e}")
+        raise
 
 #############################################
 ####### WATCHLISTS ##########################
@@ -772,9 +786,11 @@ def get_or_create_shared_watchlist(user1_id, user2_id):
     try:
         # Check both ordering permutations
         data = client.table('watchlists').select('*').eq('user1_id', user1_id).eq('user2_id', user2_id).execute()
-        if data.data: return data.data[0]
+        if data.data:
+            return data.data[0]
         data = client.table('watchlists').select('*').eq('user1_id', user2_id).eq('user2_id', user1_id).execute()
-        if data.data: return data.data[0]
+        if data.data:
+            return data.data[0]
         
         new_list = client.table('watchlists').insert({"user1_id": min(user1_id, user2_id), "user2_id": max(user1_id, user2_id)}).execute()
         return new_list.data[0]
@@ -808,9 +824,21 @@ def add_to_watchlist(watchlist_id, added_by, title, director, year, poster):
         }).execute()
     except Exception as e:
         logger.error(f"Error adding to watchlist: {e}")
+        raise
 
-def remove_from_watchlist(item_id):
-    try:
-        client.table('watchlist_items').delete().eq('id', item_id).execute()
-    except Exception as e:
-        logger.error(f"Error removing from watchlist: {e}")
+
+def remove_from_watchlist(item_id, user_id):
+    user_id = int(user_id)
+    watchlists = (
+        client.table('watchlists').select('id')
+        .or_(f'user1_id.eq.{user_id},user2_id.eq.{user_id}').execute()
+    )
+    watchlist_ids = [watchlist['id'] for watchlist in watchlists.data]
+    if not watchlist_ids:
+        return False
+
+    response = (
+        client.table('watchlist_items').delete().eq('id', item_id)
+        .in_('watchlist_id', watchlist_ids).execute()
+    )
+    return bool(response.data)

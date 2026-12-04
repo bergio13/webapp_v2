@@ -50,6 +50,8 @@ coverage.xml
 *.py,cover
 .hypothesis/
 .pytest_cache/
+.ruff_cache/
+.playwright-cli/
 
 # Translations
 *.mo
@@ -133,11 +135,11 @@ SENDGRID_SETUP.md
 old-local/
 local-tools/
 
-.github/
-
 # Quarantined legacy CSS — dead code for local review only, never pushed
 static/css/partials/_legacy.css
 
 scripts/backup_lista_ratings.json
 scripts/backup_lista_ratings_ORIGINAL_10POINT.json
 scripts/migrate_ratings.py
+
+scratch/

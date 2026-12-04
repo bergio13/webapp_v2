@@ -29,7 +29,7 @@ from database import (
     search_users_by_query,
 )
 from flask_limiter.util import get_remote_address
-from extensions import cache, limiter
+from extensions import limiter
 from utils import get_user_watch_history_summary, get_watched_title_year_lookup
 
 social_bp = Blueprint("social", __name__)
@@ -203,6 +203,7 @@ def discover():
                 preferred_genres=selected_genres,
                 watched_lookup=watched_lookup,
                 history_profile=history_profile,
+                user_id=current_user.id,
             )
         else:
             flash("Please enter a request for movie recommendations", "error")
@@ -244,7 +245,6 @@ def recommend_stream():
         user_request = mood_preset or "Surprise me with top recommendations matching my vibe profile"
 
     active_titles = data.get("active_titles") or []
-    print(f"[DEBUG] recommend_stream called: request='{user_request}', mode='{recommendation_mode}', active={active_titles}")
 
     user_history = get_user_watch_history_summary(
         current_user.id,
@@ -259,7 +259,6 @@ def recommend_stream():
 
     def _generate():
         from flask import current_app
-        accumulated = ""
         try:
             for chunk in get_ai_movie_recommendation_stream(
                 user_request, user_history,
@@ -283,7 +282,6 @@ def recommend_stream():
                 if chunk.startswith("Error:"):
                     yield f"data: {json.dumps({'error': chunk})}\n\n"
                     return
-                accumulated += chunk
                 yield f"data: {json.dumps({'token': chunk})}\n\n"
         except Exception as exc:
             yield f"data: {json.dumps({'error': str(exc)})}\n\n"
@@ -311,7 +309,6 @@ def recommend_swap():
     distance = data.get("distance") or 3
     history_profile = (data.get("history_profile") or "balanced").strip().lower()
 
-    print(f"[DEBUG] recommend_swap called: rejected='{rejected_title}', active={active_titles}")
 
     user_history = get_user_watch_history_summary(
         current_user.id,

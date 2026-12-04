@@ -1,7 +1,5 @@
 """Movies blueprint — add, edit, and remove movie entries."""
-import os
-
-from flask import Blueprint, flash, jsonify, redirect, render_template, request
+from flask import Blueprint, abort, current_app, flash, jsonify, redirect, render_template, request
 from flask_login import current_user, login_required
 
 from database import insert_movies, remove_movie_by_id, update_movie
@@ -69,7 +67,6 @@ def add_movie():
             _clear_user_cache()
             flash("Movie added", category="success")
         except Exception:
-            from flask import current_app
             current_app.logger.exception("Error adding movie")
             flash("Something went wrong, please try again", category="error")
             return redirect("/add_movie")
@@ -109,19 +106,34 @@ def api_director():
 @login_required
 @limiter.limit("30 per hour")
 def remove_movie():
-    if request.method == "POST":
-        movie_id = request.form.get("movie_id")
-        if not movie_id and request.is_json:
-            movie_id = request.json.get("movie_id")
-
-        remove_movie_by_id(movie_id)
-        _clear_user_cache()
-
-        if request.is_json or request.accept_mimetypes.accept_json:
-            return jsonify({"success": True, "message": "Movie removed"})
-
-        flash("Movie removed", category="success")
+    if request.method == "GET":
         return redirect("/home")
+
+    data = request.get_json(silent=True) if request.is_json else request.form
+    raw_id = data.get("movie_id") if hasattr(data, "get") else None
+    try:
+        movie_id = int(str(raw_id))
+    except ValueError:
+        movie_id = 0
+
+    wants_json = request.is_json or request.accept_mimetypes.best == "application/json"
+    status = 200
+    if movie_id <= 0:
+        message, status = "A valid movie ID is required", 400
+    else:
+        try:
+            if remove_movie_by_id(movie_id, current_user.id):
+                _clear_user_cache()
+                message = "Movie removed"
+            else:
+                message, status = "Movie not found", 404
+        except Exception:
+            current_app.logger.exception("Error removing movie")
+            message, status = "Could not remove movie", 500
+
+    if wants_json:
+        return jsonify({"success": status == 200, "message": message}), status
+    flash(message, "success" if status == 200 else "error")
     return redirect("/home")
 
 
@@ -136,7 +148,10 @@ def edit_movie():
     if request.method == "GET":
         return render_template("edit_movie.html")
 
-    movie_id = request.form["movie_id"]
+    movie_id = request.form.get("movie_id", type=int)
+    if movie_id is None or movie_id <= 0:
+        abort(400, "A valid movie ID is required")
+
     title = request.form["movie"]
     director = request.form["director"]
     p_year = request.form["year"]
@@ -148,9 +163,17 @@ def edit_movie():
     else:
         details = tmdb_service.get_movie_details(title, p_year)
 
-    poster = details["poster"] if details else _NO_POSTER
+    poster = (details or {}).get("poster") or _NO_POSTER
 
-    update_movie(movie_id, title, director, p_year, rating, poster)
+    try:
+        updated = update_movie(movie_id, current_user.id, title, director, p_year, rating, poster, tv_show)
+    except Exception:
+        current_app.logger.exception("Error updating movie")
+        flash("Could not update movie", "error")
+        return redirect("/home")
+    if not updated:
+        abort(404)
+
     _clear_user_cache()
     flash("Movie updated", category="success")
     return redirect("/home")

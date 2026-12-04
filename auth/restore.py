@@ -4,7 +4,6 @@ import os
 import secrets
 import time
 from datetime import datetime, timedelta, timezone
-from threading import Thread
 
 from flask import (
     Blueprint,
@@ -231,11 +230,9 @@ def send_email_direct(app, recipient_email, reset_url):
 def request_password_reset():
     """Handle password reset request — accepts both HTML form post and AJAX/JSON."""
     if request.method == "POST":
-        email = ""
-        if request.is_json and request.json:
-            email = request.json.get("email", "").strip()
-        elif request.form:
-            email = request.form.get("email", "").strip()
+        data = request.get_json(silent=True) if request.is_json else request.form
+        email = data.get("email") if hasattr(data, "get") else None
+        email = email.strip() if isinstance(email, str) else ""
 
         if not email:
             if request.is_json or request.headers.get("Accept") == "application/json":
@@ -290,23 +287,18 @@ def reset_password(token):
         return redirect(url_for("restore.request_password_reset"))
 
     if request.method == "POST":
-        password = ""
-        confirm_password = ""
-        if request.is_json and request.json:
-            password = request.json.get("password", "").strip()
-            confirm_password = request.json.get("confirm_password", "").strip()
-        elif request.form:
-            password = request.form.get("password", "").strip()
-            confirm_password = request.form.get("confirm_password", "").strip()
+        data = request.get_json(silent=True) if request.is_json else request.form
+        password = data.get("password") if hasattr(data, "get") else None
+        confirm_password = data.get("confirm_password") if hasattr(data, "get") else None
 
-        if not password or len(password) < 3:
+        if not isinstance(password, str) or len(password) < 3:
             err_msg = "Password must be at least 3 characters long."
             if request.is_json or request.headers.get("Accept") == "application/json":
                 return jsonify({"error": err_msg}), 400
             flash(err_msg, category="error")
             return render_template("reset2.html", token=token)
 
-        if confirm_password and password != confirm_password:
+        if password != confirm_password:
             err_msg = "Passwords do not match."
             if request.is_json or request.headers.get("Accept") == "application/json":
                 return jsonify({"error": err_msg}), 400
