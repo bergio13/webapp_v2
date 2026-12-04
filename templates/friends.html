@@ -1250,7 +1250,6 @@
                   data-tv="{{ '1' if act.tv_show else '0' }}"
                   data-poster="{{ act.poster }}"
                   title="Click to view details for {{ act.movie }}"
-                  onclick="if(window.openMovieDrawer){ window.openMovieDrawer({title: '{{ act.movie|replace("'", "\\'") }}', year: '{{ act.p_year }}', is_tv: {{ 'true' if act.tv_show else 'false' }}, poster: '{{ act.poster }}', director: '{{ (act.director or "")|replace("'", "\\'") }}'}); }"
                 >
                   {{ act.movie.upper() }}
                 </h3>
@@ -1276,7 +1275,6 @@
                 <button
                   type="button"
                   class="btn-quick-watchlist"
-                  onclick="quickAddToWatchlist(event, this, '{{ act.movie|replace("'", "\\'") }}', '{{ (act.director or "")|replace("'", "\\'") }}', '{{ act.p_year }}', '{{ "tv" if act.tv_show else "movie" }}')"
                 >
                   [ + WATCHLIST ]
                 </button>
@@ -1370,7 +1368,8 @@
               </a>
             {% endif %}
 
-            <button type="button" class="btn-unfollow-ghost" title="Unfollow {{ friend.f_username }}" onclick="handleUnfollow('{{ friend.user_id }}', '{{ friend.f_username }}')">
+            <button type="button" class="btn-unfollow-ghost" title="Unfollow {{ friend.f_username }}"
+                    data-user-id="{{ friend.user_id }}" data-username="{{ friend.f_username }}">
               <i class="fa-solid fa-xmark"></i>
             </button>
           </div>
@@ -1395,7 +1394,6 @@
             data-year="{{ friend.last_log.p_year }}"
             data-poster="{{ friend.last_log.poster }}"
             title="Click to view details for {{ friend.last_log.movie }}"
-            onclick="if(window.openMovieDrawer){ window.openMovieDrawer({title: '{{ friend.last_log.movie|replace("'", "\\'") }}', year: '{{ friend.last_log.p_year }}', poster: '{{ friend.last_log.poster }}'}); }"
           >
             <span style="color: var(--friends-purple);">&gt;</span>
             <span class="last-log-title">{{ friend.last_log.movie }}</span>
@@ -1419,7 +1417,7 @@
         <p class="empty-desc">
           Search for fellow cinephiles by username above or copy your profile link to compare taste protocols.
         </p>
-        <button type="button" class="btn-copy-invite" onclick="copyProfileLink('{{ current_user.username }}')">
+        <button type="button" class="btn-copy-invite" data-username="{{ current_user.username }}">
           [ <i class="fa-solid fa-copy"></i> COPY PROFILE LINK ]
         </button>
       </div>
@@ -1434,6 +1432,22 @@
   <i class="fa-solid fa-circle-check" style="color: var(--friends-green)"></i>
   <span id="toastMessage">Action completed successfully</span>
 </div>
+
+<template id="friend-search-result">
+  <div class="search-live-item">
+    <a class="search-user-info">
+      <div class="search-mini-avatar"></div>
+      <div class="search-user-details">
+        <span class="search-user-name"></span>
+        <span class="search-user-sub"></span>
+      </div>
+    </a>
+    <div>
+      <span class="btn-live-action btn-live-following">[ FOLLOWING ]</span>
+      <button type="button" class="btn-live-action btn-live-follow">[ + FOLLOW ]</button>
+    </div>
+  </div>
+</template>
 
 <script>
   // CSRF Token Helper
@@ -1457,7 +1471,7 @@
 
   // Copy Profile Link
   function copyProfileLink(username) {
-    const url = window.location.origin + "/profile/" + username;
+    const url = window.location.origin + "/profile/" + encodeURIComponent(username);
     navigator.clipboard.writeText(url).then(() => {
       showToast("Profile link copied to clipboard: " + url);
     }).catch(() => {
@@ -1465,13 +1479,19 @@
     });
   }
 
+  document.querySelector(".btn-copy-invite")?.addEventListener("click", (event) => {
+    copyProfileLink(event.currentTarget.dataset.username);
+  });
+
   // Quick Add to Watchlist via AJAX
-  async function quickAddToWatchlist(event, btn, title, director, year, mediaType) {
-    if (event) {
-      event.preventDefault();
-      event.stopPropagation();
-    }
+  async function quickAddToWatchlist(event) {
+    event.preventDefault();
+    event.stopPropagation();
+    const btn = event.currentTarget;
     if (btn.classList.contains("is-added")) return;
+    const movie = btn.closest(".activity-card-item").querySelector("[data-movie-drawer]");
+    const {title, director, year, tv} = movie.dataset;
+    const mediaType = tv === "1" ? "tv" : "movie";
     btn.textContent = "[ SAVING... ]";
     try {
       const response = await fetch("/api/watchlist/add_ajax", {
@@ -1502,8 +1522,14 @@
     }
   }
 
+  document.querySelectorAll(".btn-quick-watchlist").forEach((btn) => {
+    btn.addEventListener("click", quickAddToWatchlist);
+  });
+
   // Unfollow Friend with AJAX and DOM Removal
-  async function handleUnfollow(userId, username) {
+  async function handleUnfollow(event) {
+    const btn = event.currentTarget;
+    const {userId, username} = btn.dataset;
     if (!confirm(`Are you sure you want to unfollow ${username}?`)) {
       return;
     }
@@ -1522,7 +1548,7 @@
       const data = await response.json();
       if (response.ok && data.success) {
         showToast(`Unfollowed ${username}`);
-        const card = document.querySelector(`[data-friend-card="${userId}"]`);
+        const card = btn.closest(".friend-dossier-card");
         if (card) {
           card.style.transition = "all 0.3s ease";
           card.style.opacity = "0";
@@ -1536,6 +1562,10 @@
       showToast("Network error", true);
     }
   }
+
+  document.querySelectorAll(".btn-unfollow-ghost").forEach((btn) => {
+    btn.addEventListener("click", handleUnfollow);
+  });
 
   // Tab Navigation Handling
   const tabBtns = document.querySelectorAll(".friends-tab-btn");
@@ -1619,6 +1649,7 @@
   const liveSearchInput = document.getElementById("liveSearchInput");
   const searchDropdown = document.getElementById("searchLiveDropdown");
   const dropdownContent = document.getElementById("searchDropdownContent");
+  const searchResultTemplate = document.getElementById("friend-search-result");
   let searchDebounceTimer = null;
 
   if (liveSearchInput && searchDropdown && dropdownContent) {
@@ -1628,7 +1659,7 @@
 
       if (query.length < 1) {
         searchDropdown.classList.remove("is-open");
-        dropdownContent.innerHTML = "";
+        dropdownContent.replaceChildren();
         return;
       }
 
@@ -1637,36 +1668,32 @@
           const resp = await fetch(`/api/users/search?q=${encodeURIComponent(query)}`);
           const users = await resp.json();
 
+          const results = document.createDocumentFragment();
           if (!users || users.length === 0) {
-            dropdownContent.innerHTML = `<div class="search-no-match">> No cinephiles matching "${query}"</div>`;
-            searchDropdown.classList.add("is-open");
-            return;
+            const message = document.createElement("div");
+            message.className = "search-no-match";
+            message.textContent = `> No cinephiles matching "${query}"`;
+            results.append(message);
+          } else {
+            for (const user of users) {
+              const result = searchResultTemplate.content.cloneNode(true);
+              result.querySelector(".search-user-info").href = "/profile/" + encodeURIComponent(user.username);
+              result.querySelector(".search-mini-avatar").textContent = (user.username[0] || "?").toUpperCase();
+              result.querySelector(".search-user-name").textContent = user.username;
+              result.querySelector(".search-user-sub").textContent = `${user.film_count} films · LVL ${user.cinephile_level}`;
+
+              const button = result.querySelector(".btn-live-follow");
+              if (user.is_following) {
+                button.remove();
+              } else {
+                result.querySelector(".btn-live-following").remove();
+                button.addEventListener("click", () => handleLiveFollow(button, String(user.id), user.username));
+              }
+              results.append(result);
+            }
           }
 
-          let html = "";
-          users.forEach((u) => {
-            const initial = (u.username[0] || "?").toUpperCase();
-            html += `
-              <div class="search-live-item">
-                <a href="/profile/${encodeURIComponent(u.username)}" class="search-user-info">
-                  <div class="search-mini-avatar">${initial}</div>
-                  <div class="search-user-details">
-                    <span class="search-user-name">${u.username}</span>
-                    <span class="search-user-sub">${u.film_count} films · LVL ${u.cinephile_level}</span>
-                  </div>
-                </a>
-                <div>
-                  ${
-                    u.is_following
-                      ? `<span class="btn-live-action btn-live-following">[ FOLLOWING ]</span>`
-                      : `<button type="button" class="btn-live-action btn-live-follow" onclick="handleLiveFollow(this, '${u.id}', '${u.username}')">[ + FOLLOW ]</button>`
-                  }
-                </div>
-              </div>
-            `;
-          });
-
-          dropdownContent.innerHTML = html;
+          dropdownContent.replaceChildren(results);
           searchDropdown.classList.add("is-open");
         } catch (err) {
           console.error("Live search error:", err);
