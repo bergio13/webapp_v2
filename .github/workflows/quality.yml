@@ -41,3 +41,7 @@ jobs:
           done
       - name: Run service worker tests
         run: node --test tests/service_worker.test.cjs
+      - name: Install Chromium
+        run: python -m playwright install --with-deps chromium
+      - name: Run browser smoke test
+        run: python -m pytest browser_tests

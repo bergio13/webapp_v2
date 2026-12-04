@@ -353,9 +353,10 @@ body %} {% block content %}
     rewatch: "",
     sort_by: "v_date",
     order: "desc",
-    page: 1,
+    // The server already rendered page one when the library contains movies.
+    page: {{ 2 if movies else 1 }},
     limit: 50,
-    hasNext: true,
+    hasNext: {{ (not movies or total_count > movies|length)|tojson }},
     isLoading: false
   };
 
