@@ -63,7 +63,9 @@ Open [http://127.0.0.1:5000](http://127.0.0.1:5000)
 
 GitHub Actions runs the checks on pull requests and pushes to `main`. CI uses Python 3.10
 to match the deployed runtime. The tests use fake credentials, fake services, and synthetic
-data. They can run without a local `.env` and fail if a test attempts an external connection.
+data. The Python suite fails on unexpected network access. The Chromium smoke test signs in,
+adds a movie, and verifies that it appears in the library using a local Flask server. Both
+suites run without a local `.env`.
 
 Run the same checks from the repository root with Python and Node.js 24 installed:
 
@@ -77,6 +79,8 @@ Get-ChildItem static/js/*.js | ForEach-Object {
     if ($LASTEXITCODE -ne 0) { throw "JavaScript syntax check failed for $_" }
 }
 node --test tests/service_worker.test.cjs
+python -m playwright install chromium
+python -m pytest browser_tests
 ```
 
 ## Main Folders
