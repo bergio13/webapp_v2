@@ -341,11 +341,14 @@ body %} {% block content %}
 </div>
 
 <script src="/static/js/grid.js"></script>
+{% with can_remove=false, icon_size=14 %}
+  {% include "components/_library_results.html" %}
+{% endwith %}
 
 <script>
   // --- Reactive Filter State & Controller ---
   const filterState = {
-    username: "{{ username }}",
+    username: {{ username|tojson }},
     search: "",
     rating: "",
     media_type: "",
@@ -518,31 +521,15 @@ body %} {% block content %}
     filterState.hasNext = true;
     
     const tbody = document.querySelector(".table-lista1 tbody");
-    if (tbody) tbody.innerHTML = "";
+    if (tbody) tbody.replaceChildren();
     
     const gridContainer = document.getElementById("library-grid");
-    if (gridContainer) gridContainer.innerHTML = "";
+    if (gridContainer) gridContainer.replaceChildren();
 
     const prevEmpty = document.getElementById("filter-empty-state");
     if (prevEmpty) prevEmpty.remove();
 
     loadMoreMovies();
-  }
-
-  function createSentimentBadgeHtml(level) {
-    let lvl = parseInt(level) || 3;
-    if (lvl > 5) lvl = Math.ceil(lvl / 2);
-    if (lvl < 1) lvl = 1;
-    if (lvl > 5) lvl = 5;
-    const labels = {1: "Trash", 2: "Skippable", 3: "Mid", 4: "Great", 5: "Masterpiece"};
-    const icons = {
-      1: `<svg viewBox="0 0 24 24"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`,
-      2: `<svg viewBox="0 0 24 24"><path d="M10 15v4a3 3 0 0 0 3 3l4-9V2H5.72a2 2 0 0 0-2 1.7l-1.38 9a2 2 0 0 0 2 2.3zm7-13h3a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-3"/></svg>`,
-      3: `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><line x1="8" y1="12" x2="16" y2="12"/></svg>`,
-      4: `<svg viewBox="0 0 24 24"><path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"/></svg>`,
-      5: `<svg viewBox="0 0 24 24"><path d="M2 4l3 12h14l3-12-6 7-4-5-4 5-6-7z"/></svg>`
-    };
-    return `<div class="sentiment-badge sentiment-level-${lvl} compact" title="${labels[lvl]}">${icons[lvl]}</div>`;
   }
 
   async function loadMoreMovies() {
@@ -572,62 +559,7 @@ body %} {% block content %}
       const gridContainer = document.getElementById("library-grid");
 
       if (data.movies && data.movies.length > 0) {
-        const tableFrag = tbody ? document.createDocumentFragment() : null;
-        const gridFrag = gridContainer ? document.createDocumentFragment() : null;
-
-        data.movies.forEach(movie => {
-          const vDate = new Date(movie.v_date);
-          const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-          const dateStr = isNaN(vDate.getTime()) ? movie.v_date : `${monthNames[vDate.getUTCMonth()]} ${vDate.getUTCFullYear()}`;
-          
-          let cinemaIcon = movie.cinema == 1 ? '<i class="fa-solid fa-film" style="font-size: 14px" title="Cinema"></i>' : '';
-          let rewatchIcon = movie.rewatch == 1 ? '<i class="fa-solid fa-repeat" style="font-size: 14px" title="Rewatch"></i>' : '';
-          
-          if (tableFrag) {
-            const tr = document.createElement('tr');
-            tr.style.color = "white";
-            tr.innerHTML = `
-              <td>${dateStr} ${cinemaIcon} ${rewatchIcon}</td>
-              <td>
-                <img class="table-poster1 app-table-poster-responsive" src="${movie.poster}" style="width: 44px" loading="lazy" alt="${movie.movie}" onerror="this.onerror=null;this.src='https://placehold.co/500x750/0f172a/7eb5c4?text=No+Poster';" />
-              </td>
-              <td>
-                <a href="/tmdb_redirect?title=${encodeURIComponent(movie.movie)}&tv=${movie.tv_show ? 1 : 0}" target="_blank" style="color: inherit">${movie.movie.toUpperCase()}</a>
-              </td>
-              <td>${movie.p_year}</td>
-              <td>${movie.director ? movie.director.toUpperCase() : 'UNKNOWN'}</td>
-              <td style="text-align: center">${createSentimentBadgeHtml(movie.rating)}</td>
-            `;
-            tableFrag.appendChild(tr);
-          }
-
-          if (gridFrag) {
-            const card = document.createElement('div');
-            card.className = "library-card";
-            card.innerHTML = `
-              <div class="card-poster-wrapper">
-                <img src="${movie.poster}" class="card-poster" loading="lazy" alt="${movie.movie}" onerror="this.onerror=null;this.src='https://placehold.co/500x750/0f172a/7eb5c4?text=No+Poster';" />
-                <div style="position: absolute; bottom: 8px; right: 8px;">${createSentimentBadgeHtml(movie.rating)}</div>
-              </div>
-              <div class="card-details">
-                <a href="/tmdb_redirect?title=${encodeURIComponent(movie.movie)}&tv=${movie.tv_show ? 1 : 0}" target="_blank" class="card-title">
-                  ${movie.movie.toUpperCase()}
-                </a>
-                <div class="card-meta">
-                  ${movie.director ? movie.director.toUpperCase() : 'UNKNOWN'} • ${movie.p_year}
-                </div>
-                <div class="card-date">
-                  ${dateStr} ${cinemaIcon} ${rewatchIcon}
-                </div>
-              </div>
-            `;
-            gridFrag.appendChild(card);
-          }
-        });
-        
-        if (tbody && tableFrag) tbody.appendChild(tableFrag);
-        if (gridContainer && gridFrag) gridContainer.appendChild(gridFrag);
-        
+        appendLibraryResults(data.movies, tbody, gridContainer);
         filterState.page++;
       } else if (filterState.page === 1) {
         const emptyDiv = document.createElement("div");
