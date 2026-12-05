@@ -107,8 +107,9 @@ def browser_context_args(browser_context_args):
 def app_url(monkeypatch):
     tables = {
         "users": [
+            # Exercise sign-in with Werkzeug 2.3's default hash format.
             {"id": 1, "email": EMAIL, "username": "viewer",
-             "password": generate_password_hash(PASSWORD)},
+             "password": generate_password_hash(PASSWORD, method="pbkdf2:sha256:600000")},
             {"id": 2, "email": "friend@example.com", "username": FRIEND_NAME},
         ],
         "lista": [],
