@@ -78,7 +78,7 @@ def show_directors():
         movies, directors = [], []
         flash("Something went wrong, please refresh the page", category="error")
     return render_template(
-        "_analytics_table.html",
+        "analytics/table.html",
         groupby="director", items=directors, movies=movies,
         allow_delete=True, now=_NOW(),
     )
@@ -102,7 +102,7 @@ def show_directors_friends(username):
         movies, directors = [], []
         flash("Something went wrong, please refresh the page", category="error")
     return render_template(
-        "_analytics_table.html",
+        "analytics/table.html",
         groupby="director", items=directors, movies=movies,
         allow_delete=False, username=username, now=_NOW(),
     )
@@ -125,7 +125,7 @@ def show_genres():
         movies, final_genres = [], []
         flash("Something went wrong, please refresh the page", category="error")
     return render_template(
-        "_analytics_table.html",
+        "analytics/table.html",
         groupby="genre", items=final_genres, movies=movies,
         allow_delete=True, now=_NOW(),
     )
@@ -149,7 +149,7 @@ def show_genres_friends(username):
         movies, final_genres = [], []
         flash("Something went wrong, please refresh the page", category="error")
     return render_template(
-        "_analytics_table.html",
+        "analytics/table.html",
         groupby="genre", items=final_genres, movies=movies,
         allow_delete=False, username=username, now=_NOW(),
     )
@@ -172,7 +172,7 @@ def show_years():
         movies, anni = [], []
         flash("Something went wrong, please refresh the page", category="error")
     return render_template(
-        "_analytics_table.html",
+        "analytics/table.html",
         groupby="year", items=anni, movies=movies,
         allow_delete=True, now=_NOW(),
     )
@@ -196,7 +196,7 @@ def show_years_friends(username):
         movies, anni = [], []
         flash("Something went wrong, please refresh the page", category="error")
     return render_template(
-        "_analytics_table.html",
+        "analytics/table.html",
         groupby="year", items=anni, movies=movies,
         allow_delete=False, username=username, now=_NOW(),
     )
@@ -219,7 +219,7 @@ def show_ratings():
         movies, ratings = [], []
         flash("Something went wrong, please refresh the page", category="error")
     return render_template(
-        "_analytics_table.html",
+        "analytics/table.html",
         groupby="rating", items=ratings, movies=movies,
         allow_delete=True, now=_NOW(),
     )
@@ -243,7 +243,7 @@ def show_ratings_friends(username):
         movies, ratings = [], []
         flash("Something went wrong, please refresh the page", category="error")
     return render_template(
-        "_analytics_table.html",
+        "analytics/table.html",
         groupby="rating", items=ratings, movies=movies,
         allow_delete=False, username=username, now=_NOW(),
     )

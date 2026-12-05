@@ -12,7 +12,7 @@ from flask import request
 from flask_login import current_user
 
 from database import get_movies
-from recommendation_service import (
+from services.recommendation_service import (
     build_user_watch_history_summary,
     build_watched_title_year_lookup,
 )
@@ -376,7 +376,7 @@ def get_user_watch_history_summary(
 ) -> str:
     """Return a formatted watch-history string for the AI prompt.
 
-    *history_profile_labels* is injected by the caller (from ``ai_helpers``)
+    *history_profile_labels* is injected by the caller (from ``services.discover_service``)
     to avoid a circular import at module load time.
     """
     if history_profile_labels is None:

@@ -29,7 +29,7 @@ def login():
 
         if not email or not password:
             flash("Email and password are required!", category="error")
-            return render_template("login.html")
+            return render_template("auth/login.html")
 
         try:
             users = load_users_from_email(email)
@@ -52,7 +52,7 @@ def login():
         else:
             flash("No account found for this email!", category="error")
 
-    return render_template("login.html")
+    return render_template("auth/login.html")
 
 
 # ---------------------------------------------------------------------------
@@ -70,27 +70,27 @@ def register():
 
         if not email or len(email) < 4:
             flash("Please provide a valid email address (at least 4 characters)", category="error")
-            return render_template("register.html")
+            return render_template("auth/register.html")
 
         if not name or len(name) < 2:
             flash("Username must be at least 2 characters long", category="error")
-            return render_template("register.html")
+            return render_template("auth/register.html")
 
         if not password or len(password) < 3:
             flash("Password must be at least 3 characters long", category="error")
-            return render_template("register.html")
+            return render_template("auth/register.html")
 
         if password != confirm_password:
             flash("Passwords do not match", category="error")
-            return render_template("register.html")
+            return render_template("auth/register.html")
 
         if load_users_from_email(email):
             flash("An account with this email already exists", category="error")
-            return render_template("register.html")
+            return render_template("auth/register.html")
 
         if load_users_from_username(name):
             flash("Username is already taken, please choose a different one", category="error")
-            return render_template("register.html")
+            return render_template("auth/register.html")
 
         try:
             hashed = generate_password_hash(password, method="scrypt")
@@ -110,7 +110,7 @@ def register():
         except Exception:
             flash("An error occurred while creating your account. Please try again.", category="error")
 
-    return render_template("register.html")
+    return render_template("auth/register.html")
 
 
 # ---------------------------------------------------------------------------

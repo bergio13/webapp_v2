@@ -1,5 +1,5 @@
 """Profile blueprint — user profile and raw data endpoints."""
-from flask import Blueprint, abort, flash, jsonify, render_template
+from flask import Blueprint, abort, current_app, flash, jsonify, render_template
 from flask_login import current_user, login_required
 
 from database import get_movies, get_user_by_id, get_user_id, get_user_name
@@ -36,6 +36,22 @@ def list_about_friend(username):
 # Profile pages
 # ---------------------------------------------------------------------------
 
+def _render_profile(user_id, username, is_friend_profile=False):
+    try:
+        profile_stats = build_profile_stats(user_id)
+    except Exception:
+        current_app.logger.exception("Failed to load profile for user %s", user_id)
+        flash("Something went wrong, please refresh the page", category="error")
+        profile_stats = get_default_profile_stats()
+
+    return render_template(
+        "social/profile.html",
+        profile_username=username,
+        is_friend_profile=is_friend_profile,
+        **profile_stats,
+    )
+
+
 @profile_bp.route("/profile")
 @login_required
 def profile():
@@ -43,14 +59,7 @@ def profile():
     if not users:
         abort(404)
 
-    profile_stats = get_default_profile_stats()
-    try:
-        profile_stats = build_profile_stats(current_user.id)
-    except Exception:
-        from flask import current_app
-        current_app.logger.exception("Failed to load profile page")
-        flash("Something went wrong, please refresh the page", category="error")
-    return render_template("profile.html", user=users[0], **profile_stats)
+    return _render_profile(current_user.id, users[0]["username"])
 
 
 @profile_bp.route("/profile/<username>")
@@ -60,14 +69,7 @@ def profile_friend(username):
     if not users:
         abort(404)
 
-    profile_stats = get_default_profile_stats()
-    try:
-        profile_stats = build_profile_stats(users[0]["id"])
-    except Exception:
-        from flask import current_app
-        current_app.logger.exception("Failed to load friend profile page for %s", username)
-        flash("Something went wrong, please refresh the page", category="error")
-    return render_template("_profile.html", username=username, user=users[0], **profile_stats)
+    return _render_profile(users[0]["id"], username, is_friend_profile=True)
 
 
 @profile_bp.route("/api/export_csv")

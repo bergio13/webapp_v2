@@ -1,11 +1,11 @@
 """Tests for profile stats calculation, profile rendering, and CSV export."""
 import csv
 import io
-from flask import render_template
+import pytest
 from flask_login import login_user
 from app import app
 from utils import build_profile_stats
-from routes.profile import export_csv
+from routes.profile import export_csv, profile, profile_friend
 
 
 class MockUser:
@@ -41,23 +41,34 @@ def test_build_profile_stats_enriched_fields(monkeypatch):
     assert stats["top_directors_ranked"][0]["count"] == 2
 
 
-def test_profile_html_renders_minimal(monkeypatch):
+@pytest.mark.parametrize("friend_view", [False, True], ids=["personal", "friend"])
+def test_profile_html_renders_minimal(monkeypatch, friend_view):
     import datetime
     today = datetime.date.today()
     sample_movies = [
         {"movie": "Blade Runner 2049", "p_year": 2017, "director": "Denis Villeneuve", "genre": "Sci-Fi", "rating": 5, "cinema": 1, "rewatch": 1, "tv_show": 0, "v_date": today},
     ]
-    monkeypatch.setattr("utils.get_movies", lambda uid: sample_movies)
+    username = "other_cinephile" if friend_view else "gio_cinephile"
 
-    stats = build_profile_stats(1)
-    user_dict = {"id": 1, "username": "gio_cinephile"}
+    def get_movies(user_id):
+        assert user_id == (2 if friend_view else 1)
+        return sample_movies
 
-    with app.app_context(), app.test_request_context("/profile"):
-        html = render_template("profile.html", user=user_dict, **stats)
-        assert "USER_PROFILE.db" in html
-        assert "gio_cinephile" in html
-        assert "TOTAL_LOGGED" in html
-        assert "RATING DISTRIBUTION" in html
+    monkeypatch.setattr("utils.get_movies", get_movies)
+    monkeypatch.setattr("routes.profile.get_user_by_id", lambda uid: [{"id": uid, "username": username}])
+    monkeypatch.setattr("routes.profile.get_user_id", lambda name: [{"id": 2}])
+
+    with app.test_request_context(f"/profile/{username}" if friend_view else "/profile"):
+        login_user(MockUser())
+        html = profile_friend(username) if friend_view else profile()
+
+    assert username in html
+    assert "TOTAL_LOGGED" in html
+    assert "RATING DISTRIBUTION" in html
+    assert ('id="profile-username"' in html) == friend_view
+    assert ('href="/api/export_csv"' in html) == (not friend_view)
+    assert ("FRIEND_PROFILE.db" if friend_view else "USER_PROFILE.db") in html
+    assert (f'href="/compare/{username}"' if friend_view else 'href="/lista"') in html
 
 
 def test_export_csv_endpoint(monkeypatch):
@@ -125,9 +136,6 @@ def test_public_profile_only_returns_public_fields(client, monkeypatch):
 
 def test_missing_friend_profile_returns_404(monkeypatch):
     from werkzeug.exceptions import NotFound
-
-    import pytest
-    from routes.profile import profile_friend
 
     monkeypatch.setattr("routes.profile.get_user_id", lambda username: [])
     with app.test_request_context("/profile/missing"):

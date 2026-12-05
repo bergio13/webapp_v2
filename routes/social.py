@@ -8,7 +8,7 @@ from flask import (
 )
 from flask_login import current_user, login_required
 
-from ai_helpers import (
+from services.discover_service import (
     DISCOVER_AVAILABLE_GENRES,
     DISCOVER_HISTORY_PROFILE_LABELS,
     DISCOVER_MODE_LABELS,
@@ -50,10 +50,10 @@ def search_friends():
         if not users:
             flash("No user found", category="error")
         else:
-            return render_template("friends.html", users=users, friends=friends, session=session)
+            return render_template("social/friends.html", users=users, friends=friends, session=session)
 
     recent_activity = get_friend_activity(current_user.id, limit=30)
-    return render_template("friends.html", friends=friends, activity=recent_activity, session=session)
+    return render_template("social/friends.html", friends=friends, activity=recent_activity, session=session)
 
 
 @social_bp.route("/follow", methods=["GET", "POST"])
@@ -145,7 +145,7 @@ def compare_taste(username):
         return redirect("/friends")
     match_data = get_taste_match(current_user.id, friend_data[0]["id"])
     return render_template(
-        "compare.html",
+        "social/compare.html",
         friend_username=username,
         friend_user=friend_data[0],
         current_user=current_user,
@@ -226,7 +226,7 @@ def discover():
 @login_required
 @limiter.limit("5 per hour", key_func=_get_limiter_user_key)
 def recommend_stream():
-    from recommendation_service import get_ai_movie_recommendation_stream
+    from services.recommendation_service import get_ai_movie_recommendation_stream
     from database import get_movies
 
     data = request.get_json() or {}
@@ -293,7 +293,7 @@ def recommend_stream():
 @login_required
 @limiter.limit("15 per minute")
 def recommend_swap():
-    from recommendation_service import get_single_card_replacement_stream
+    from services.recommendation_service import get_single_card_replacement_stream
     from database import get_movies
 
     data = request.get_json() or {}

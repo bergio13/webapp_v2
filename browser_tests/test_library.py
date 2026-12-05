@@ -216,6 +216,24 @@ def test_filtered_library_displays_movie_fields_as_text(
     path = "/list/" + quote(FRIEND_NAME, safe="") if friend_view else "/lista"
     assert page.goto(f"{app_url}{path}").ok
 
+    navigation = page.locator(".cyber-deck-heading")
+    initial_card = page.locator(".library-card").filter(has_text="INITIAL TITLE")
+    expect(initial_card).to_be_visible()
+    expect(page.locator(".table-lista1 tbody tr")).to_contain_text("INITIAL TITLE")
+    expect(initial_card.get_by_title("Remove Movie")).to_have_count(int(not friend_view))
+    expect(page.get_by_title("Add New Entry")).to_have_count(int(not friend_view))
+    if friend_view:
+        expect(page.locator(".meta-dbname")).to_have_text(f"{FRIEND_NAME.upper()}_LIST.db")
+        expect(page.locator("body")).to_have_class(re.compile(r"\blist_page_friend_theme\b"))
+        expect(page.locator("canvas#canvas")).to_have_count(1)
+        expect(navigation.get_by_role("link", name="PROFILE")).to_have_count(1)
+        expect(navigation.get_by_role("link", name="COMPARE")).to_have_count(1)
+        expect(navigation.get_by_role("link", name="WATCHLIST")).to_have_count(0)
+    else:
+        expect(page.locator(".meta-dbname")).to_have_text("WATCHED_LIST.db")
+        expect(page.locator("canvas#canvas")).to_have_count(0)
+        expect(navigation.get_by_role("link", name="WATCHLIST")).to_have_attribute("href", "/watchlist")
+
     with page.expect_request(lambda request: "/api/movies?" in request.url) as request:
         page.locator("#movie-search-input").fill("Trip")
     params = parse_qs(urlsplit(request.value.url).query)

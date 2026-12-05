@@ -1,6 +1,4 @@
 {% extends 'base.html' %}
-{% block title %}Profile // {{ user['username'] }}{% endblock %}
-
 {% block content %}
 <main class="profile-main-shell">
 <div class="profile-page-shell">
@@ -8,21 +6,21 @@
   <section class="profile-dossier-minimal">
     <div class="dossier-ascii-bar">
       <span class="ascii-frame">╔═══</span>
-      <span class="ascii-db">USER_PROFILE.db</span>
+      <span class="ascii-db">{{ "FRIEND_PROFILE" if is_friend_profile else "USER_PROFILE" }}.db</span>
       <span class="ascii-frame">═══╝</span>
     </div>
 
     <div class="dossier-header-row">
       <div class="dossier-avatar-wrap">
         <div class="dossier-avatar-ring">
-          <span class="dossier-avatar-initial">{{ user['username'][0].upper() if user['username'] else '?' }}</span>
+          <span class="dossier-avatar-initial">{{ profile_username[0].upper() if profile_username else '?' }}</span>
         </div>
         <span class="dossier-level-pill">LVL {{ cinephile_level }}</span>
       </div>
 
       <div class="dossier-summary-col">
         <div class="dossier-username-line">
-          <span class="dossier-username-text">{{ user['username'] }}</span>
+          <span class="dossier-username-text"{% if is_friend_profile %} id="profile-username"{% endif %}>{{ profile_username }}</span>
         </div>
         <div class="dossier-meta-subtext">
           <span>{{ length }} FILMS</span>
@@ -34,15 +32,24 @@
       </div>
 
       <div class="dossier-quick-actions">
+        {% if not is_friend_profile %}
         <button type="button" class="btn-minimal-action" onclick="window.openWhatsNew()" title="What's New & App Install">
           [ <i class="fa-solid fa-mobile-screen"></i> APP ]
         </button>
-        <a href="/lista" class="btn-minimal-action" title="View Library">
+        {% endif %}
+        {% set library_url = url_for('main.lista_user', username=profile_username) if is_friend_profile else url_for('main.lista') %}
+        <a href="{{ library_url }}" class="btn-minimal-action" title="View Library">
           [ <i class="fa-solid fa-clapperboard"></i> LIBRARY ]
         </a>
-        <a href="/logout" class="btn-minimal-action btn-minimal-logout" title="Logout">
+        {% if is_friend_profile %}
+        <a href="{{ url_for('social.compare_taste', username=profile_username) }}" class="btn-minimal-action btn-minimal-compare" title="Compare Taste">
+          [ <i class="fa-solid fa-code-compare"></i> COMPARE ]
+        </a>
+        {% else %}
+        <a href="{{ url_for('auth.logout') }}" class="btn-minimal-action btn-minimal-logout" title="Logout">
           [ <i class="fa-solid fa-arrow-right-from-bracket"></i> LOGOUT ]
         </a>
+        {% endif %}
       </div>
     </div>
   </section>
@@ -58,9 +65,11 @@
     <button type="button" class="profile-tab-btn-min" data-tab="tab-habits" role="tab" aria-selected="false">
       <span class="tab-bracket tab-open">[</span> <span class="tab-name">HABITS</span> <span class="tab-bracket tab-close">]</span>
     </button>
+    {% if not is_friend_profile %}
     <button type="button" class="profile-tab-btn-min" data-tab="tab-data" role="tab" aria-selected="false">
       <span class="tab-bracket tab-open">[</span> <span class="tab-name">DATA</span> <span class="tab-bracket tab-close">]</span>
     </button>
+    {% endif %}
   </nav>
 
   <!-- TAB 1: OVERVIEW -->
@@ -186,6 +195,7 @@
     </div>
   </div>
 
+  {% if not is_friend_profile %}
   <!-- TAB 4: DATA & EXPORT -->
   <div id="tab-data" class="profile-tab-pane" role="tabpanel" style="display: none;">
     <div class="profile-charts-grid">
@@ -218,6 +228,7 @@
       </div>
     </div>
   </div>
+  {% endif %}
 </div>
 </main>
 

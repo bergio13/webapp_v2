@@ -71,7 +71,7 @@ def add_movie():
             flash("Something went wrong, please try again", category="error")
             return redirect("/add_movie")
 
-    return render_template("add_movie.html")
+    return render_template("library/add_movie.html")
 
 @movies_bp.route("/search_tmdb", methods=["GET"])
 @login_required
@@ -146,7 +146,7 @@ def remove_movie():
 @limiter.limit("30 per hour")
 def edit_movie():
     if request.method == "GET":
-        return render_template("edit_movie.html")
+        return render_template("library/edit_movie.html")
 
     movie_id = request.form.get("movie_id", type=int)
     if movie_id is None or movie_id <= 0:
