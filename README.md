@@ -50,6 +50,7 @@ Copy-Item .env.example .env
 ```
 
 At minimum you will need values for Supabase, TMDB, Flask secret key, email password, and OPENROUTER_API_KEY (for Discover recommendations).
+Set `SUPABASEKEY` to the server-only secret key for your Supabase project.
 
 1. Run the app
 
@@ -61,9 +62,8 @@ Open [http://127.0.0.1:5000](http://127.0.0.1:5000)
 
 ## Quality Checks
 
-GitHub Actions runs the checks on pull requests and pushes to `main`. CI uses Python 3.10
-to match the deployed runtime. The tests use fake credentials, fake services, and synthetic
-data. The Python suite fails on unexpected network access. The Chromium smoke test signs in,
+GitHub Actions runs the checks on pull requests and pushes to `main`. CI and Render use the Python version in `.python-version`.
+The tests use fake credentials, fake services, and synthetic data. The Python suite fails on unexpected network access. The Chromium smoke test signs in,
 adds a movie, and verifies that it appears in the library using a local Flask server. Both
 suites run without a local `.env`.
 
