@@ -1,513 +1,131 @@
-{% extends 'base.html' %} {% block title %}Add Movie{% endblock %} {% block
-content %}
-
-
-
-<style>
-  .add-movie-main {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: flex-start;
-    min-height: 80vh;
-    padding: 2rem;
-    padding-top: 1rem;
-  }
-
-  .add-movie-main h1 {
-    font-family: "VT323", "Courier New", monospace;
-    font-size: 3rem;
-    letter-spacing: 3px;
-    color: yellow;
-
-  }
-
-  .add-movie-main form {
-    width: 100%;
-    max-width: 500px;
-    margin: 0 auto;
-  }
-
-  .add-movie-main .field {
-    margin-bottom: 1.5rem;
-    position: relative;
-  }
-
-  .add-movie-main .input,
-  .add-movie-main .number,
-  .add-movie-main .month {
-    font-family: "VT323", monospace;
-    font-size: 1.5rem;
-    outline: none;
-    border: none;
-    width: 100%;
-    padding: 0.5rem 0;
-    background: none;
-    color: var(--text-secondary);
-  }
-
-  .add-movie-main .input:valid,
-  .add-movie-main .number:valid,
-  .add-movie-main .month:valid {
-    color: var(--text-secondary);
-  }
-
-  .add-movie-main .label {
-    font-family: "VT323", monospace;
-    font-size: 1.4rem;
-    color: var(--text-primary);
-  }
-
-  .add-movie-main .field-group {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 1.5rem;
-  }
-
-  .add-movie-main .radio-group {
-    display: flex;
-    align-items: center;
-    gap: 1.5rem;
-    margin-bottom: 1.5rem;
-    font-family: "VT323", monospace;
-    font-size: 1.4rem;
-    color: var(--text-primary);
-    border-bottom: 2px dashed var(--app-panel-border);
-    padding-bottom: 0.8rem;
-  }
-
-  .add-movie-main .radio-group label {
-    min-width: 180px;
-  }
-
-  .add-movie-main .radio-option {
-    display: flex;
-    align-items: center;
-    gap: 0.3rem;
-    color: white;
-    cursor: pointer;
-  }
-
-  .add-movie-main .radio-option input[type="radio"] {
-    accent-color: var(--theme-accent);
-    width: 18px;
-    height: 18px;
-    cursor: pointer;
-  }
-
-  .add-movie-main .button {
-    font-family: "VT323", monospace;
-    font-size: 1.6rem;
-    letter-spacing: 2px;
-    padding: 0.8rem 2rem;
-    margin-top: 1rem;
-    background: transparent;
-    color: var(--theme-accent);
-    border: 2px solid var(--theme-accent);
-    border-radius: 99px;
-    cursor: pointer;
-    transition: all 0.3s ease;
-  }
-
-  .add-movie-main .button:hover {
-    background: var(--theme-accent-soft);
-    box-shadow: 0 0 10px rgba(131, 111, 255, 0.4);
-    transform: scale(1.02);
-  }
-
-  .add-movie-main .season-counter {
-    display: flex;
-    align-items: center;
-    gap: 1rem;
-    background: rgba(0, 0, 0, 0.2);
-    border: 1px solid var(--app-panel-border);
-    border-radius: 8px;
-    padding: 0.2rem 0.5rem;
-  }
-  .add-movie-main .season-btn {
-    background: transparent;
-    color: var(--theme-accent);
-    border: none;
-    font-size: 1.5rem;
-    cursor: pointer;
-    font-family: inherit;
-    transition: color 0.2s ease;
-    padding: 0 0.5rem;
-  }
-  .add-movie-main .season-btn:hover {
-    color: var(--theme-accent-soft);
-  }
-  .add-movie-main .season-input {
-    width: 50px;
-    text-align: center;
-    padding: 0;
-    margin: 0;
-    font-size: 1.4rem;
-    color: white;
-  }
-  .add-movie-main .season-input::-webkit-inner-spin-button,
-  .add-movie-main .season-input::-webkit-outer-spin-button {
-    -webkit-appearance: none;
-    margin: 0;
-  }
-
-  .autocomplete-items {
-    position: absolute;
-    border: 1px solid var(--app-panel-border);
-    z-index: 99;
-    top: 100%;
-    margin-top: 4px;
-    left: 0;
-    right: 0;
-    background-color: var(--app-panel-bg);
-    backdrop-filter: blur(10px);
-    border-radius: 12px;
-    max-height: 380px;
-    overflow-y: auto;
-    font-family: inherit;
-    box-shadow: var(--app-panel-shadow);
-  }
-
-  .autocomplete-items::-webkit-scrollbar {
-    width: 6px;
-  }
-  
-  .autocomplete-items::-webkit-scrollbar-track {
-    background: transparent;
-  }
-  
-  .autocomplete-items::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, 0.2);
-    border-radius: 4px;
-  }
-
-  .autocomplete-item {
-    padding: 12px 15px;
-    cursor: pointer;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-    display: flex;
-    align-items: center;
-    gap: 15px;
-    color: var(--text-primary);
-    transition: all 0.2s ease;
-  }
-
-  .autocomplete-item:last-child {
-    border-bottom: none;
-  }
-
-  .autocomplete-item:hover {
-    background-color: rgba(255, 255, 255, 0.08);
-    color: white;
-  }
-
-  .autocomplete-item img {
-    width: 40px;
-    height: 60px;
-    object-fit: cover;
-    border-radius: 6px;
-    box-shadow: 0 2px 6px rgba(0,0,0,0.5);
-  }
-
-  .autocomplete-item .item-title {
-    font-size: 1.1rem;
-    color: var(--text-secondary);
-    font-weight: bold;
-    transition: color 0.2s ease;
-  }
-
-  .autocomplete-item:hover .item-title {
-    color: var(--theme-accent);
-  }
-
-  .autocomplete-item .item-year {
-    font-size: 0.9rem;
-    color: var(--text-primary);
-    margin-top: 4px;
-  }
-
-  .autocomplete-item .item-type {
-    font-size: 0.75rem;
-    background: var(--theme-accent-soft);
-    padding: 2px 6px;
-    border-radius: 4px;
-    margin-left: 10px;
-    color: var(--theme-accent);
-    text-transform: uppercase;
-    font-weight: bold;
-    border: 1px solid rgba(131, 111, 255, 0.3);
-  }
-
-  @media (max-width: 600px) {
-    .add-movie-main {
-      padding: 1rem;
-    }
-
-    .add-movie-main h1 {
-      font-size: 2rem;
-    }
-
-    .add-movie-main form {
-      max-width: 100%;
-      padding: 0 0.5rem;
-    }
-
-    .add-movie-main .field-group {
-      grid-template-columns: 1fr;
-      gap: 0;
-    }
-
-    .add-movie-main .radio-group {
-      flex-wrap: wrap;
-      gap: 0.8rem;
-    }
-
-    .add-movie-main .radio-group label {
-      width: 100%;
-      min-width: unset;
-    }
-
-    .add-movie-main .button {
-      width: 100%;
-      margin-bottom: 6rem;
-    }
-  }
-</style>
-
-
+{% extends 'base.html' %}
+{% block title %}Add Movie{% endblock %}
+{% block head %}
+  {{ super() }}
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/add_movie.css', v=3) }}" />
+  <script defer src="{{ url_for('static', filename='js/add_movie.js', v=3) }}"></script>
+{% endblock %}
+{% block content %}
+{% set matched = form.mode == 'search' and form.tmdb_id %}
+{% set manual = form.mode == 'manual' %}
+{% macro field_error(name) -%}
+  <p class="watch-error" id="watch-error-{{ name }}" {% if name not in errors %}hidden{% endif %}>{{ errors.get(name, '') }}</p>
+{%- endmacro %}
 <main class="add-movie-main">
-  <form method="post">
+  <h1 class="watch-visually-hidden">Add Movie</h1>
+  <form method="post" id="add-watch-form"
+        data-search-url="{{ url_for('movies.search_tmdb', feedback=1) }}"
+        data-director-url="{{ url_for('movies.api_director') }}"
+        data-seasons-url="{{ url_for('movies.tv_seasons', series_id=0) }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
-    <div class="field">
-      <input type="text" class="input" id="title" name="title" placeholder=" " autocomplete="off" required />
-      <label for="title" class="label">Title</label>
-      <div id="autocomplete-list" class="autocomplete-items"></div>
+    <input type="hidden" name="mode" value="{{ form.mode or 'search' }}" />
+    <input type="hidden" name="tmdb_id" value="{{ form.tmdb_id }}" />
+    <input type="hidden" name="poster_url" value="{{ form.poster_url }}" />
+    <input type="hidden" name="season_name" value="{{ form.season_name }}" />
+    <input type="hidden" name="season_poster" value="{{ form.season_poster }}" />
+
+    {% if errors.save %}
+      <p class="watch-error watch-save-error" role="alert" tabindex="-1">{{ errors.save }}</p>
+    {% endif %}
+
+    <div class="field" id="watch-search" {% if matched %}hidden{% endif %}>
+      <input class="input" id="watch-title" name="title" value="{{ form.title }}" placeholder=" " autocomplete="off" required
+             aria-describedby="watch-error-title" {% if errors.title %}aria-invalid="true"{% endif %} />
+      <label class="label" for="watch-title">Title</label>
+      <button type="button" class="watch-link" id="watch-mode-switch">{{ 'Search titles' if manual else 'Add manually' }}</button>
+      <ul class="watch-options" id="watch-search-results" role="listbox" aria-label="Titles" hidden></ul>
     </div>
-    <input type="hidden" id="tmdb_id" name="tmdb_id" />
-    <input type="hidden" id="poster_url" name="poster_url" />
-    <input type="hidden" id="year" name="year" />
-    {% include 'components/_sentiment_selector.html' %}
-    <div class="field field-director">
-      <input type="text" class="input" id="director" name="director" placeholder=" " />
-      <label for="director" class="label">Director (optional)</label>
-    </div>
-    <div class="field">
-      <input type="date" class="input" id="date" name="date" required />
-      <label for="date" class="label">Watch Date</label>
+    {{ field_error('title') }}
+    <p class="watch-status" id="watch-search-status" role="status"></p>
+
+    <div class="watch-card" id="watch-selected" {% if not matched %}hidden{% endif %}>
+      <div class="watch-poster"><img id="watch-title-poster" alt="" hidden /></div>
+      <div class="watch-card-copy" aria-live="polite">
+        <p class="watch-meta" id="watch-preview-meta"></p>
+        <h2 id="watch-preview-title">{{ form.title }}</h2>
+      </div>
+      <button type="button" class="watch-link" id="watch-change-title">Change title</button>
     </div>
 
-    <!-- Media Type Segmented Toggle -->
+    <div class="field field-director" id="watch-manual-year" {% if not manual %}hidden{% endif %}>
+      <input class="input" id="watch-year" name="year" type="number" inputmode="numeric" min="1000" max="9999"
+             placeholder=" " value="{{ form.year }}" aria-describedby="watch-error-year" {% if errors.year %}aria-invalid="true"{% endif %} />
+      <label class="label" for="watch-year">Release year (optional)</label>
+    </div>
+    {{ field_error('year') }}
+
+    {% with initial_rating=form.rating, rating_required=true %}
+      {% include 'components/_sentiment_selector.html' %}
+    {% endwith %}
+    {{ field_error('rating') }}
+
+    <div class="field">
+      <input class="input" type="date" id="watch-date" name="date" value="{{ form.date }}" required
+             aria-describedby="watch-error-date" {% if errors.date %}aria-invalid="true"{% endif %} />
+      <label class="label" for="watch-date">Watch Date</label>
+    </div>
+    {{ field_error('date') }}
+
     <div class="media-type-section">
-      <!-- Hidden Radio Inputs for Form Submit -->
-      <input type="radio" name="tv" id="tv_no" value="0" checked hidden />
-      <input type="radio" name="tv" id="tv_yes" value="1" hidden />
-
-      <div class="segmented-toggle">
-        <button type="button" class="segmented-btn active" id="segment_movie" onclick="setMediaType('movie')">
-          <span class="segment-icon">🎬</span>
-          <span>Movie</span>
-        </button>
-        <button type="button" class="segmented-btn" id="segment_tv" onclick="setMediaType('tv')">
-          <span class="segment-icon">📺</span>
-          <span>TV Series</span>
-        </button>
+      <div class="segmented-toggle" role="group" aria-label="Media type">
+        <label id="segment_movie" class="segmented-btn{% if form.tv != '1' %} active{% endif %}">
+          <input class="watch-visually-hidden" type="radio" name="tv" value="0" {% if form.tv != '1' %}checked{% endif %} />
+          <span class="segment-icon" aria-hidden="true">&#127916;</span> Movie
+        </label>
+        <label id="segment_tv" class="segmented-btn{% if form.tv == '1' %} active{% endif %}">
+          <input class="watch-visually-hidden" type="radio" name="tv" value="1" {% if form.tv == '1' %}checked{% endif %} />
+          <span class="segment-icon" aria-hidden="true">&#128250;</span> TV Series
+        </label>
       </div>
 
-      <!-- Collapsible Season Counter -->
-      <div class="season-counter-panel" id="seasonField">
-        <div class="season-counter-wrapper">
-          <span class="season-label">📺 Season Number</span>
-          <div class="season-stepper">
-            <button type="button" class="season-stepper-btn" onclick="stepSeason(-1)">-</button>
-            <input type="number" class="season-stepper-input" id="season" name="season" value="1" min="1" readonly />
-            <button type="button" class="season-stepper-btn" onclick="stepSeason(1)">+</button>
-          </div>
+      <section class="watch-season" id="watch-seasons" aria-labelledby="watch-season-label"
+               {% if not matched or form.tv != '1' %}hidden{% endif %}>
+        <div class="watch-field-heading">
+          <h2 id="watch-season-label" tabindex="-1" aria-describedby="watch-error-season">Season</h2>
+          <button type="button" class="watch-link" id="watch-change-season" aria-controls="watch-season-options"
+                  aria-expanded="false" hidden>Change season</button>
         </div>
+        <div class="watch-season-selection" id="watch-season-selection" aria-live="polite" hidden>
+          <div class="watch-poster"><img id="watch-preview-poster" alt="" hidden /></div>
+          <p class="watch-season-name" id="watch-preview-season"></p>
+        </div>
+        <p class="watch-status" id="watch-season-status" role="status"></p>
+        <button type="button" class="watch-link" id="watch-retry-seasons" hidden>Retry seasons</button>
+        <div class="watch-options" id="watch-season-options" aria-labelledby="watch-season-label"
+             aria-describedby="watch-error-season" role="group" hidden></div>
+      </section>
+      <div class="field field-director" id="watch-manual-season" {% if not manual or form.tv != '1' %}hidden{% endif %}>
+        <input class="input" type="number" inputmode="numeric" min="0" id="watch-season-number" name="season"
+               placeholder=" " value="{{ form.season }}" aria-describedby="watch-error-season" {% if errors.season %}aria-invalid="true"{% endif %} />
+        <label class="label" for="watch-season-number">Season number (0 for specials)</label>
       </div>
+      {{ field_error('season') }}
     </div>
 
-    <!-- Interactive Context Chips (Cinema & Rewatch) -->
-    <input type="radio" name="cinema" id="cinema_yes" value="1" hidden />
-    <input type="radio" name="cinema" id="cinema_no" value="0" checked hidden />
-    <input type="radio" name="rewatch" id="rewatch_yes" value="1" hidden />
-    <input type="radio" name="rewatch" id="rewatch_no" value="0" checked hidden />
-
-    <div class="context-chips-group">
-      <div class="context-chip cinema-chip" id="cinema_chip" onclick="toggleCinemaChip()">
-        <span class="chip-icon">🍿</span>
-        <div class="chip-info">
-          <span class="chip-title">Watched in Cinema</span>
-        </div>
-      </div>
-
-      <div class="context-chip rewatch-chip" id="rewatch_chip" onclick="toggleRewatchChip()">
-        <span class="chip-icon">🔄</span>
-        <div class="chip-info">
-          <span class="chip-title">Rewatch</span>
-        </div>
-      </div>
+    <div class="context-chips-group watch-context">
+      <label class="context-chip cinema-chip">
+        <input class="watch-visually-hidden" type="checkbox" name="cinema" value="1" {% if form.cinema == '1' %}checked{% endif %} />
+        <span class="chip-icon" aria-hidden="true">&#127871;</span>
+        <span class="chip-title">Watched in Cinema</span>
+      </label>
+      <label class="context-chip rewatch-chip">
+        <input class="watch-visually-hidden" type="checkbox" name="rewatch" value="1" {% if form.rewatch == '1' %}checked{% endif %} />
+        <span class="chip-icon" aria-hidden="true">&#128260;</span>
+        <span class="chip-title">Rewatch</span>
+      </label>
     </div>
 
-    <button type="submit" class="button">[ SUBMIT ]</button>
+    <details class="watch-director" id="watch-director-details"
+             {% if form.director %}open{% elif not (manual and form.title) %}hidden{% endif %}>
+      <summary class="watch-link">Add director</summary>
+      <div class="field field-director">
+        <input class="input" id="watch-director" name="director" placeholder=" " value="{{ form.director }}" />
+        <label class="label" for="watch-director">Director (optional)</label>
+      </div>
+    </details>
+
+    <button type="submit" class="button watch-submit"><span aria-hidden="true">[ </span><span id="watch-save-label">Save watch</span><span aria-hidden="true"> ]</span></button>
   </form>
-  <script>
-    function setMediaType(type) {
-      const tvYes = document.getElementById("tv_yes");
-      const tvNo = document.getElementById("tv_no");
-      const segMovie = document.getElementById("segment_movie");
-      const segTv = document.getElementById("segment_tv");
-      const seasonPanel = document.getElementById("seasonField");
-
-      if (type === 'tv') {
-        tvYes.checked = true;
-        tvNo.checked = false;
-        segMovie.classList.remove("active");
-        segTv.classList.add("active");
-        seasonPanel.classList.add("expanded");
-      } else {
-        tvNo.checked = true;
-        tvYes.checked = false;
-        segTv.classList.remove("active");
-        segMovie.classList.add("active");
-        seasonPanel.classList.remove("expanded");
-      }
-    }
-
-    function showSeasonField() {
-      setMediaType('tv');
-    }
-
-    function hideSeasonField() {
-      setMediaType('movie');
-    }
-
-    function stepSeason(delta) {
-      const input = document.getElementById('season');
-      let val = parseInt(input.value) || 1;
-      val += delta;
-      if (val < 1) val = 1;
-      input.value = val;
-    }
-
-    function toggleCinemaChip() {
-      const chip = document.getElementById('cinema_chip');
-      const yesInput = document.getElementById('cinema_yes');
-      const noInput = document.getElementById('cinema_no');
-
-      const isCurrentlyActive = chip.classList.contains('active');
-      if (isCurrentlyActive) {
-        chip.classList.remove('active');
-        noInput.checked = true;
-        yesInput.checked = false;
-      } else {
-        chip.classList.add('active');
-        yesInput.checked = true;
-        noInput.checked = false;
-      }
-    }
-
-    function toggleRewatchChip() {
-      const chip = document.getElementById('rewatch_chip');
-      const yesInput = document.getElementById('rewatch_yes');
-      const noInput = document.getElementById('rewatch_no');
-
-      const isCurrentlyActive = chip.classList.contains('active');
-      if (isCurrentlyActive) {
-        chip.classList.remove('active');
-        noInput.checked = true;
-        yesInput.checked = false;
-      } else {
-        chip.classList.add('active');
-        yesInput.checked = true;
-        noInput.checked = false;
-      }
-    }
-
-    document.addEventListener('DOMContentLoaded', function() {
-      // Default date to today if empty
-      const dateInput = document.getElementById('date');
-      if (!dateInput.value) {
-        dateInput.valueAsDate = new Date();
-      }
-
-      const titleInput = document.getElementById('title');
-      const autocompleteList = document.getElementById('autocomplete-list');
-      let timeout = null;
-
-      titleInput.addEventListener('input', function() {
-        clearTimeout(timeout);
-        const query = this.value;
-        
-        // Reset previously selected IDs when title is manually modified
-        document.getElementById('tmdb_id').value = '';
-        document.getElementById('poster_url').value = '';
-        
-        if (!query || query.length < 2) {
-          autocompleteList.innerHTML = '';
-          return;
-        }
-
-        timeout = setTimeout(() => {
-          const isTv = document.getElementById('tv_yes').checked ? "1" : "0";
-          fetch(`/search_tmdb?q=${encodeURIComponent(query)}&tv=${isTv}`)
-            .then(response => response.json())
-            .then(data => {
-              autocompleteList.innerHTML = '';
-              data.forEach(item => {
-                const div = document.createElement('div');
-                div.className = 'autocomplete-item';
-                const typeLabel = item.type === 'tv' ? 'TV' : 'Movie';
-                div.innerHTML = `
-                  <img src="${item.poster}" alt="Poster" />
-                  <div class="info">
-                    <div class="item-title">${item.title} <span class="item-type">${typeLabel}</span></div>
-                    <div class="item-year">${item.year}</div>
-                  </div>
-                `;
-                div.addEventListener('click', function() {
-                  titleInput.value = item.title;
-                  document.getElementById('year').value = item.year || '';
-                  document.getElementById('tmdb_id').value = item.id || '';
-                  document.getElementById('poster_url').value = item.poster_w500 || item.poster || '';
-                  
-                  if (item.type === 'tv') {
-                    setMediaType('tv');
-                  } else {
-                    setMediaType('movie');
-                  }
-
-                  autocompleteList.innerHTML = '';
-                  
-                  // Fetch director
-                  const dirInput = document.getElementById('director');
-                  dirInput.value = 'Loading...';
-                  fetch(`/api/director?id=${item.id}&type=${item.type}`)
-                    .then(res => res.json())
-                    .then(data => {
-                        if(data.director) {
-                            dirInput.value = data.director;
-                        } else {
-                            dirInput.value = '';
-                        }
-                    })
-                    .catch(() => dirInput.value = '');
-                });
-                autocompleteList.appendChild(div);
-              });
-            })
-            .catch(err => console.error("Error fetching autocomplete:", err));
-        }, 300);
-      });
-
-      // Close autocomplete when clicking outside
-      document.addEventListener('click', function(e) {
-        if (e.target !== titleInput && e.target !== autocompleteList && !autocompleteList.contains(e.target)) {
-          autocompleteList.innerHTML = '';
-        }
-      });
-    });
-  </script>
 </main>
-
 {% endblock %}
 
