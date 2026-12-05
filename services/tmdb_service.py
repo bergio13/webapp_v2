@@ -1,3 +1,4 @@
+import logging
 import os
 import re
 import time
@@ -54,11 +55,11 @@ tv_genres = {
 }
 
 @_cached(ttl=3600)
-def get_movie_details(title, year=None, manual_director=None, tmdb_id=None):
+def get_movie_details(title, year=None, manual_director=None, tmdb_id=None, *, exact_only=False):
     """
     Search TMDB for a movie, extracting poster, genres, and director.
     If tmdb_id is provided, fetches exact movie directly without search guessing.
-    Strictly prioritizes Movies over TV shows.
+    Set exact_only to keep a confirmed selection when enrichment fails.
     """
     clean_title = re.sub(r',?\s*season\s*\d+.*$', '', title, flags=re.IGNORECASE).strip()
     if not clean_title:
@@ -91,6 +92,9 @@ def get_movie_details(title, year=None, manual_director=None, tmdb_id=None):
                                     director = crew_member.get('name', 'Unknown')
                                     break
                     
+                    if exact_only and director == "Unknown":
+                        director = get_director_by_id(tmdb_id, "movie") or director
+
                     matched_title = getattr(m_details, 'title', None) or clean_title
                     vote_avg = getattr(m_details, 'vote_average', None)
                     return {
@@ -102,6 +106,9 @@ def get_movie_details(title, year=None, manual_director=None, tmdb_id=None):
                     }
             except Exception as ex:
                 print(f"Error fetching movie by tmdb_id {tmdb_id}: {ex}")
+
+        if exact_only:
+            return None
 
         # 2. Search movie database first
         movie_res = movie_api.search(clean_title) or []
@@ -357,8 +364,65 @@ def get_tv_details(title, year=None, season_num=1, manual_director=None, tmdb_id
             "title": format_display_title(title)
         }
 
+@_cached()
+def get_tv_series_seasons(series_id):
+    """Fetch the series metadata and all season summaries in one TMDB request."""
+    api_key = tmdb.api_key or os.environ.get("TMDB_API_KEY")
+    if not api_key:
+        return None
+
+    try:
+        response = requests.get(
+            f"https://api.themoviedb.org/3/tv/{series_id}",
+            params={"api_key": api_key, "append_to_response": "credits"},
+            timeout=6,
+        )
+        response.raise_for_status()
+        data = response.json()
+    except (requests.RequestException, ValueError):
+        logging.getLogger(__name__).warning("Could not load TMDB TV series %s", series_id)
+        return None
+
+    if not isinstance(data, dict):
+        return None
+
+    seasons = []
+    for season in data.get("seasons") or []:
+        number = season.get("season_number")
+        if not isinstance(number, int) or number < 0:
+            continue
+        seasons.append({
+            "number": number,
+            "name": season.get("name") or ("Specials" if number == 0 else f"Season {number}"),
+            "year": (season.get("air_date") or "")[:4],
+            "episode_count": season.get("episode_count"),
+            "poster": _tmdb_poster_url(season.get("poster_path")),
+        })
+
+    creators = data.get("created_by") or []
+    director = next((person["name"] for person in creators if person.get("name")), None)
+    if not director:
+        crew = (data.get("credits") or {}).get("crew") or []
+        director = next(
+            (person["name"] for person in crew
+             if person.get("job") in {"Director", "Creator"} and person.get("name")),
+            None,
+        )
+
+    return {
+        "poster": _tmdb_poster_url(data.get("poster_path")),
+        "director": director,
+        "genre": ", ".join(genre["name"] for genre in (data.get("genres") or []) if genre.get("name")),
+        "seasons": sorted(seasons, key=lambda season: (season["number"] == 0, season["number"])),
+    }
+
+
+def _tmdb_poster_url(path):
+    return f"https://image.tmdb.org/t/p/w500{path}" if path else None
+
+
 @_cached(ttl=1800)
-def search_titles(query, is_tv=False, limit=12):
+def search_titles(query, is_tv=False, limit=12, *, raise_on_error=False):
     """
     Quick search for autocomplete suggestions.
     Returns a list of dicts with title, year, poster, and type.
@@ -402,39 +466,36 @@ def search_titles(query, is_tv=False, limit=12):
                 
         return results
     except Exception as e:
+        if raise_on_error:
+            raise
         print(f"Error in tmdb_service.search_titles: {e}")
         return []
 
 @_cached(ttl=86400)
 def get_director_by_id(media_id, media_type):
-    """
-    Fetch the director or creator for a specific media ID.
-    """
+    """Fetch a credit, returning None when TMDB is unavailable so failures can be retried."""
     try:
-        api_key = tmdb.api_key
-        if media_type == 'tv':
-            # Check created_by first for TV shows
+        if media_type == "tv":
             tv_details = tv_api.details(media_id)
-            if hasattr(tv_details, 'created_by') and tv_details.created_by:
-                return tv_details.created_by[0]['name']
-                
-            credits_url = f"https://api.themoviedb.org/3/tv/{media_id}/credits?api_key={api_key}"
-            credits_response = requests.get(credits_url)
-            if credits_response.status_code == 200:
-                for crew in credits_response.json().get('crew', []):
-                    if crew['job'] in ['Director', 'Creator', 'Executive Producer']:
-                        return crew['name']
-        else:
-            credits_url = f"https://api.themoviedb.org/3/movie/{media_id}/credits?api_key={api_key}"
-            credits_response = requests.get(credits_url)
-            if credits_response.status_code == 200:
-                for crew in credits_response.json().get('crew', []):
-                    if crew['job'] == 'Director':
-                        return crew['name']
-    except Exception as e:
-        print(f"Error in tmdb_service.get_director_by_id: {e}")
-        
-    return ""
+            creators = getattr(tv_details, "created_by", None) or []
+            if creators:
+                return creators[0]["name"]
+
+        credits_url = f"https://api.themoviedb.org/3/{media_type}/{media_id}/credits"
+        response = requests.get(credits_url, params={"api_key": tmdb.api_key}, timeout=5)
+        if response.status_code != 200:
+            return None
+
+        jobs = {"Director", "Creator", "Executive Producer"} if media_type == "tv" else {"Director"}
+        return next(
+            (person["name"] for person in response.json().get("crew", [])
+             if person.get("job") in jobs and person.get("name")),
+            "",
+        )
+    except Exception:
+        logging.getLogger(__name__).warning("Could not load TMDB credits for %s %s", media_type, media_id)
+        return None
+
 
 @_cached(ttl=3600)
 def get_full_media_details(tmdb_id=None, title=None, year=None, is_tv=False, country="IT"):

@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime, timezone
 import re
 from threading import Thread
 from types import SimpleNamespace
@@ -25,6 +25,23 @@ MOVIE = {
     "genre": "Science Fiction",
     "poster": "/static/icona1.png",
 }
+
+
+SHOW = {
+    "id": 202, "title": "Northbound", "year": 2018, "type": "tv", "poster": "/static/icona1.png",
+}
+SOLO = {
+    "id": 203, "title": "One Season", "year": 2020, "type": "tv", "poster": "/static/icona1.png",
+}
+UNAVAILABLE = {
+    "id": 204, "title": "No Seasons Available", "year": 2021, "type": "tv", "poster": "/static/icona1.png",
+}
+SEASON_POSTER = "/static/icons/icon-192x192.png"
+SEASONS = [
+    {"number": 1, "name": "Season 1", "year": "2018", "episode_count": 8, "poster": None},
+    {"number": 2, "name": "The Crossing", "year": "2019", "episode_count": 9, "poster": SEASON_POSTER},
+    {"number": 0, "name": "Specials", "year": "2020", "episode_count": 2, "poster": None},
+]
 
 
 class InMemoryQuery:
@@ -120,8 +137,22 @@ def app_url(monkeypatch):
     monkeypatch.setattr(
         tmdb_service,
         "search_titles",
-        lambda query, is_tv=False: [MOVIE] if not is_tv and query.lower() in "arrival" else [],
+        lambda query, **kwargs: [
+            item for item in (MOVIE, SHOW, SOLO, UNAVAILABLE) if query.lower() in item["title"].lower()
+        ],
     )
+
+    def series_seasons(series_id):
+        if series_id in (SHOW["id"], SOLO["id"]):
+            return {
+                "poster": SHOW["poster"],
+                "director": "A Director" if series_id == SHOW["id"] else None,
+                "genre": "Drama",
+                "seasons": SEASONS if series_id == SHOW["id"] else SEASONS[:1],
+            }
+        return None
+
+    monkeypatch.setattr(tmdb_service, "get_tv_series_seasons", series_seasons)
     monkeypatch.setattr(tmdb_service, "get_movie_details", lambda *args, **kwargs: MOVIE)
     monkeypatch.setattr(tmdb_service, "get_director_by_id", lambda *args: MOVIE["director"])
 
@@ -161,18 +192,43 @@ def signed_in_page(page: Page, app_url):
 
 def test_signed_in_viewer_can_add_a_movie(signed_in_page, app_url):
     page = signed_in_page
+    page.set_viewport_size({"width": 390, "height": 844})
     page.goto(f"{app_url}/add_movie")
-    page.get_by_label("Title", exact=True).fill(MOVIE["title"][:3])
-    page.locator("#autocomplete-list").get_by_text(MOVIE["title"], exact=False).click()
-    expect(page.get_by_label("Director (optional)")).to_have_value(MOVIE["director"])
-    page.get_by_label("Watch Date").fill(date.today().isoformat())
+    search = page.get_by_role("combobox", name="Title", exact=True)
+    search.fill(MOVIE["title"][:3])
+    expect(page.get_by_role("option", name=re.compile(MOVIE["title"]))).to_be_visible()
+    search.press("ArrowDown")
+    with page.expect_response(lambda response: "/api/director?" in response.url) as lookup:
+        search.press("Enter")
+    assert lookup.value.json()["director"] == MOVIE["director"]
+    expect(page.get_by_role("heading", name=MOVIE["title"])).to_be_visible()
+    expect(page.get_by_label("Watch date")).to_have_value(
+        page.evaluate("new Date().toLocaleDateString('sv-SE')")
+    )
+    expect(page.get_by_role("radio", name="Mid")).to_have_attribute("aria-checked", "false")
+    expect(page.get_by_text("Add director", exact=True)).to_be_hidden()
+    controls = [
+        page.get_by_role("radiogroup"),
+        page.get_by_label("Watch date"),
+        page.get_by_role("group", name="Media type"),
+        page.get_by_label("Rewatch"),
+        page.get_by_role("button", name="Save watch"),
+    ]
+    positions = [control.bounding_box()["y"] for control in controls]
+    assert positions == sorted(positions) and len(set(positions)) == len(positions)
+    expect(page.locator("#add-watch-form")).to_have_css("background-color", "rgba(0, 0, 0, 0)")
+    expect(page.locator("#watch-title")).to_have_css("font-family", re.compile("VT323"))
+    assert page.evaluate("document.documentElement.scrollWidth === window.innerWidth")
+    page.get_by_role("button", name="Save watch").click()
+    expect(page.get_by_text("Choose a rating.")).to_be_visible()
+
     page.get_by_role("radio", name="Masterpiece").click()
-    page.get_by_role("button", name="[ SUBMIT ]", exact=True).click()
-    expect(page.get_by_text("Movie added", exact=True)).to_be_visible()
+    page.get_by_role("button", name="Save watch").click()
+    expect(page.get_by_text("Saved Arrival.", exact=True)).to_be_visible()
+    expect(page.get_by_role("combobox", name="Title", exact=True)).to_have_value("")
+    page.reload()
 
-    page.get_by_role("link", name="Library", exact=True).click()
-    expect(page).to_have_url(f"{app_url}/lista")
-
+    page.goto(f"{app_url}/lista")
     page.get_by_role("button", name="Table View").click()
     movie = page.get_by_role("link", name=re.compile(r"^Arrival$", re.IGNORECASE))
     movie_row = page.get_by_role("row").filter(has=movie)
@@ -180,6 +236,131 @@ def test_signed_in_viewer_can_add_a_movie(signed_in_page, app_url):
     expect(movie_row).to_be_visible()
     expect(movie_row).to_contain_text(str(MOVIE["year"]))
     expect(movie_row).to_contain_text(MOVIE["director"].upper())
+
+
+def choose_watch_title(page, query, result):
+    page.get_by_role("combobox", name="Title", exact=True).fill(query)
+    page.get_by_role("option", name=re.compile(result)).click()
+
+
+@pytest.mark.parametrize(
+    ("season_option", "poster"), [("The Crossing", SEASON_POSTER), ("Specials", SHOW["poster"])]
+)
+def test_tv_season_updates_preview_and_saved_library(signed_in_page, app_url, season_option, poster):
+    page = signed_in_page
+    page.goto(f"{app_url}/add_movie")
+    choose_watch_title(page, "North", SHOW["title"])
+    page.get_by_role("button", name=re.compile(r"Season 1.*2018.*8 episodes")).click()
+    expect(page.locator("#watch-preview-poster")).to_have_attribute("src", SHOW["poster"])
+
+    page.get_by_role("button", name="Change season").click()
+    page.get_by_role("button", name=re.compile(season_option)).click()
+    expect(page.locator("#watch-preview-season")).to_have_text(season_option)
+    expect(page.locator("#watch-preview-poster")).to_have_attribute("src", poster)
+    expect(page.get_by_label("Season number")).to_be_hidden()
+    expect(page.get_by_text("Add director", exact=True)).to_be_hidden()
+
+    page.get_by_role("radio", name="Great").click()
+    page.get_by_role("button", name="Save watch").click()
+    title = f"{SHOW['title']}, {season_option}"
+    expect(page.get_by_text(f"Saved {title}.", exact=True)).to_be_visible()
+    page.goto(f"{app_url}/lista")
+    page.get_by_role("button", name="Table View").click()
+    link = page.get_by_role("link", name=title.upper(), exact=True)
+    row = page.get_by_role("row").filter(has=link)
+    expect(row.get_by_role("img", name=title)).to_have_attribute("src", poster)
+    expect(row).to_contain_text(str(SHOW["year"]))
+
+
+def test_season_picker_ignores_response_for_previous_title(signed_in_page, app_url):
+    page = signed_in_page
+    page.add_init_script("""
+        const fetchNormally = window.fetch.bind(window);
+        window.fetch = (url, options) => {
+            if (String(url).endsWith('/api/tv/202/seasons')) {
+                return new Promise(resolve => {
+                    window.finishOldSeasons = () => resolve(new Response(JSON.stringify({
+                        seasons: [{number: 7, name: 'Old choice'}],
+                        director: 'A Director',
+                    })));
+                });
+            }
+            return fetchNormally(url, options);
+        };
+    """)
+    page.goto(f"{app_url}/add_movie")
+    choose_watch_title(page, "North", SHOW["title"])
+    page.wait_for_function("() => typeof window.finishOldSeasons === 'function'")
+    page.get_by_role("button", name="Change title").click()
+    choose_watch_title(page, "One Season", SOLO["title"])
+    expect(page.locator("#watch-preview-season")).to_have_text("Season 1")
+    page.evaluate("async () => { finishOldSeasons(); await new Promise(requestAnimationFrame); }")
+    expect(page.locator("#watch-preview-season")).to_have_text("Season 1")
+    expect(page.get_by_role("button", name="Change season")).to_be_hidden()
+    add_director = page.get_by_text("Add director", exact=True)
+    expect(add_director).to_be_visible()
+    assert (
+        page.get_by_label("Rewatch").bounding_box()["y"]
+        < add_director.bounding_box()["y"]
+        < page.get_by_role("button", name="Save watch").bounding_box()["y"]
+    )
+    expect(page.get_by_label("Director")).to_be_hidden()
+    add_director.click()
+    expect(page.get_by_label("Director")).to_be_visible()
+
+
+def test_unavailable_seasons_can_be_entered_manually(signed_in_page, app_url):
+    page = signed_in_page
+    page.goto(f"{app_url}/add_movie")
+    choose_watch_title(page, "No Seasons", UNAVAILABLE["title"])
+    expect(page.get_by_text("Could not load seasons.", exact=False)).to_be_visible()
+    expect(page.get_by_text("Add director", exact=True)).to_be_visible()
+    page.get_by_label("Season number").fill("3")
+    expect(page.locator("#watch-preview-season")).to_have_text("Season 3")
+    page.get_by_role("radio", name="Great").click()
+    page.get_by_role("button", name="Save watch").click()
+    expect(page.get_by_text(f"Saved {UNAVAILABLE['title']}, Season 3.", exact=True)).to_be_visible()
+
+
+@pytest.mark.browser_context_args(timezone_id="America/Los_Angeles")
+def test_manual_entry_survives_failed_save(signed_in_page, app_url, monkeypatch):
+    from routes import movies
+
+    insert = movies.insert_movies
+    attempts = []
+
+    def fail_once(*args):
+        attempts.append(args)
+        if len(attempts) == 1:
+            raise RuntimeError("Simulated unavailable database")
+        return insert(*args)
+
+    monkeypatch.setattr(movies, "insert_movies", fail_once)
+    page = signed_in_page
+    page.clock.set_fixed_time(datetime(2026, 12, 5, 0, 30, tzinfo=timezone.utc))
+    page.goto(f"{app_url}/add_movie")
+    expect(page.get_by_label("Watch date")).to_have_value("2026-12-04")
+    page.get_by_role("button", name="Add manually").click()
+    expect(page.get_by_text("Add director", exact=True)).to_be_hidden()
+    page.get_by_label("Title", exact=True).fill("An Unlisted Film")
+    page.get_by_label("Release year").fill("1995")
+    expect(page.get_by_label("Director")).to_be_hidden()
+    page.get_by_text("Add director", exact=True).click()
+    expect(page.get_by_label("Director")).to_be_visible()
+    page.get_by_label("Director").fill("A Director")
+    page.get_by_label("Rewatch").check()
+    page.get_by_role("radio", name="Great").click()
+    page.get_by_role("button", name="Save watch").click()
+    expect(page.get_by_role("alert").filter(has_text="Could not save this watch.")).to_be_visible()
+    expect(page.get_by_label("Title", exact=True)).to_have_value("An Unlisted Film")
+    expect(page.get_by_label("Release year")).to_have_value("1995")
+    expect(page.get_by_label("Director")).to_have_value("A Director")
+    expect(page.get_by_label("Rewatch")).to_be_checked()
+    expect(page.get_by_role("radio", name="Great")).to_have_attribute("aria-checked", "true")
+    page.get_by_role("button", name="Save watch").click()
+    expect(page.get_by_text("Saved An Unlisted Film.", exact=True)).to_be_visible()
+    assert attempts[0] == attempts[1]
+    assert attempts[1][:5] == ("An Unlisted Film", "A Director", "Unknown", 1995, "2026-12-04")
 
 
 @pytest.mark.parametrize("friend_view", [False, True], ids=["personal", "friend"])

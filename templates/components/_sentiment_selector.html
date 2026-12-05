@@ -1,8 +1,8 @@
 <div class="sentiment-selector-wrapper">
-  <label class="sentiment-selector-label">Sentiment Rating</label>
+  <div class="sentiment-selector-label" id="sentiment-rating-label">Sentiment Rating</div>
   <input type="hidden" name="rating" id="rating" value="{{ initial_rating | default(3) }}" required />
   
-  <div class="sentiment-selector" role="radiogroup" aria-label="Sentiment Rating Selector">
+  <div class="sentiment-selector" role="radiogroup" aria-labelledby="sentiment-rating-label"{% if rating_required %} aria-required="true" aria-describedby="watch-error-rating"{% endif %}>
     <!-- Level 1: Trash -->
     <button type="button" 
             class="sentiment-option {% if (initial_rating | default(3) | int) == 1 %}active{% endif %}" 
@@ -100,7 +100,7 @@
       });
 
       opt.addEventListener('keydown', function(e) {
-        let currentLevel = parseInt(hiddenInput.value) || 3;
+        let currentLevel = parseInt(hiddenInput.value || this.dataset.level, 10);
         if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
           e.preventDefault();
           const nextLevel = Math.min(5, currentLevel + 1);
