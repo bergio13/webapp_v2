@@ -177,10 +177,12 @@ def signed_in_page(page: Page, app_url):
             route.abort()
 
     page.route("**/*", local_requests_only)
-    page.add_locator_handler(
-        page.get_by_role("button", name="Close Announcement"),
-        lambda button: button.click(),
-    )
+    # Start these flows as a viewer who has already dismissed the release announcement.
+    page.add_init_script("""
+        document.addEventListener("DOMContentLoaded", () => {
+            window.closeWhatsNew?.();
+        }, { once: true });
+    """)
 
     page.goto(f"{app_url}/login")
     page.locator("input[name=email]").fill(EMAIL)
