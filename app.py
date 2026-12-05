@@ -4,24 +4,12 @@ Creates and configures the Flask application via the factory function
 ``create_app()``.  Extensions are initialised here so they are bound to the
 correct app instance before any blueprint or request handler runs.
 """
-import importlib.util
 import os
-import pkgutil
 
 from dotenv import load_dotenv
 
 # Load .env *before* any module that reads os.environ (e.g. database, config).
 load_dotenv()
-
-# Polyfill pkgutil.get_loader for Python 3.14+ compatibility with Flask 2.x
-if not hasattr(pkgutil, "get_loader"):
-    def _get_loader(name):
-        try:
-            spec = importlib.util.find_spec(name)
-            return spec.loader if spec else None
-        except (ValueError, AttributeError, ImportError):
-            return None
-    pkgutil.get_loader = _get_loader
 
 from flask import Flask
 
