@@ -1,0 +1,162 @@
+{% from "components/_sentiment_badge.html" import render_sentiment_badge %}
+
+{% macro watch_date(movie, icon_size=none) %}
+  <span data-watch-date>{{ movie.v_date.strftime('%b %Y') if movie else '' }}</span>
+  {% for flag, icon, label in [('cinema', 'film', 'Cinema'), ('rewatch', 'repeat', 'Rewatch')] %}
+  {% if not movie or movie[flag]|int == 1 %}
+  <i class="fa-solid fa-{{ icon }}" title="{{ label }}"{% if icon_size %} style="font-size: {{ icon_size }}px"{% endif %}></i>
+  {% endif %}
+  {% endfor %}
+{% endmacro %}
+
+{% macro library_card(movie, can_remove) %}
+  <div class="library-card">
+    <div class="card-poster-wrapper">
+      <img class="card-poster" loading="lazy" alt="{{ movie.movie if movie else '' }}"
+           {% if movie %}src="{{ movie.poster }}" onerror="this.onerror=null;this.src='https://placehold.co/500x750/0f172a/7eb5c4?text=No+Poster';"{% endif %}>
+      <div data-rating style="position: absolute; bottom: 8px; right: 8px;">
+        {% if movie %}{{ render_sentiment_badge(movie.rating, compact=True) }}{% endif %}
+      </div>
+    </div>
+    <div class="card-details">
+      <a target="_blank" rel="noopener" class="card-title"
+         {% if movie %}href="{{ url_for('main.tmdb_redirect', title=movie.movie, tv=1 if movie.tv_show else 0) }}"{% endif %}>
+        {{ movie.movie|upper if movie else '' }}
+      </a>
+      <div class="card-meta">
+        <span data-director>{{ (movie.director or 'Unknown')|upper if movie else '' }}</span>
+        • <span data-year>{{ movie.p_year if movie else '' }}</span>
+      </div>
+      <div class="card-footer">
+        <div class="card-date">
+          {{ watch_date(movie, (16 if can_remove else 14) if not movie else none) }}
+        </div>
+        {% if can_remove %}
+        <button type="button" class="small-remove-btn" data-remove-movie data-csrf="{{ csrf_token() }}"
+                {% if movie %}data-id="{{ movie.id }}" data-movie="{{ movie.movie }}"{% endif %}
+                title="Remove Movie">x</button>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+{% endmacro %}
+
+{% macro library_row(movie, can_remove) %}
+  {% set padding = 'padding: 10px' if can_remove else '' %}
+  <tr{% if can_remove or not movie %} style="color: white"{% endif %}>
+    <td{% if can_remove %} style="{{ padding }}" data-sort-value="{{ movie.v_date.isoformat() if movie else '' }}"{% endif %}>
+      {{ watch_date(movie, 16 if can_remove else 14) }}
+    </td>
+    <td{% if padding %} style="{{ padding }}"{% endif %}>
+      <img class="table-poster1 app-table-poster-responsive" style="width: {{ 50 if movie else 44 }}px"
+           loading="lazy" alt="{{ movie.movie if movie else '' }}"{% if movie %} src="{{ movie.poster }}"{% endif %}>
+    </td>
+    <td{% if padding %} style="{{ padding }}"{% endif %}>
+      <a target="_blank" rel="noopener"{% if can_remove or not movie %} style="color: inherit"{% endif %}
+         {% if movie %}href="{{ url_for('main.tmdb_redirect', title=movie.movie, tv=1 if movie.tv_show else 0) }}"{% endif %}>
+        {{ movie.movie|upper if movie else '' }}
+      </a>
+    </td>
+    <td data-year{% if padding %} style="{{ padding }}"{% endif %}>{{ movie.p_year if movie else '' }}</td>
+    <td data-director{% if padding %} style="{{ padding }}"{% endif %}>
+      {{ (movie.director or 'Unknown')|upper if movie else '' }}
+    </td>
+    <td data-rating style="{% if padding %}{{ padding }}; {% endif %}text-align: center">
+      {% if movie %}{{ render_sentiment_badge(movie.rating, compact=True) }}{% endif %}
+    </td>
+    {% if can_remove %}
+    <td style="{{ padding }}">
+      <button type="button" class="table-button-list app-table-action-danger"
+              data-remove-movie data-csrf="{{ csrf_token() }}"
+              {% if movie %}data-id="{{ movie.id }}" data-movie="{{ movie.movie }}"{% endif %}>X</button>
+    </td>
+    {% endif %}
+  </tr>
+{% endmacro %}
+
+{% macro library_result_templates(can_remove) %}
+<template id="library-table-result">{{ library_row(none, can_remove) }}</template>
+<template id="library-grid-result">{{ library_card(none, can_remove) }}</template>
+{% for rating in range(1, 6) %}
+<template id="library-result-rating-{{ rating }}">{{ render_sentiment_badge(rating, compact=True) }}</template>
+{% endfor %}
+
+<script>
+  const libraryPosterPlaceholder = "https://placehold.co/500x750/0f172a/7eb5c4?text=No+Poster";
+
+  function libraryPosterUrl(poster) {
+    if (poster) {
+      try {
+        const url = new URL(poster, window.location.href);
+        if (url.protocol === "https:" || url.protocol === "http:") return url.href;
+      } catch {
+        // Use the placeholder when the saved poster URL is invalid.
+      }
+    }
+    return libraryPosterPlaceholder;
+  }
+
+  function appendLibraryResults(movies, tbody, grid) {
+    const layouts = [
+      {container: tbody, templateId: "library-table-result"},
+      {container: grid, templateId: "library-grid-result"}
+    ];
+    const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+    for (const {container, templateId} of layouts) {
+      if (!container) continue;
+      const template = document.getElementById(templateId);
+      const results = document.createDocumentFragment();
+
+      for (const movie of movies) {
+        const result = template.content.cloneNode(true);
+        const title = String(movie.movie ?? "");
+        const watchedDate = String(movie.v_date ?? "");
+        const date = new Date(watchedDate);
+        const dateText = Number.isNaN(date.getTime())
+          ? watchedDate
+          : `${monthNames[date.getUTCMonth()]} ${date.getUTCFullYear()}`;
+
+        result.querySelector("[data-watch-date]").textContent = dateText;
+        const sortableDate = result.querySelector("[data-sort-value]");
+        if (sortableDate) sortableDate.dataset.sortValue = watchedDate;
+        if (Number(movie.cinema) !== 1) result.querySelector(".fa-film").remove();
+        if (Number(movie.rewatch) !== 1) result.querySelector(".fa-repeat").remove();
+
+        const poster = result.querySelector("img");
+        const posterUrl = libraryPosterUrl(movie.poster);
+        poster.alt = title;
+        if (posterUrl !== libraryPosterPlaceholder) {
+          poster.addEventListener("error", () => {
+            poster.src = libraryPosterPlaceholder;
+          }, {once: true});
+        }
+        poster.src = posterUrl;
+
+        const titleLink = result.querySelector("a");
+        const params = new URLSearchParams({title, tv: movie.tv_show ? "1" : "0"});
+        titleLink.href = `/tmdb_redirect?${params}`;
+        titleLink.textContent = title.toUpperCase();
+        result.querySelector("[data-director]").textContent = String(movie.director || "Unknown").toUpperCase();
+        result.querySelector("[data-year]").textContent = movie.p_year ?? "";
+
+        let rating = Number.parseInt(movie.rating, 10) || 3;
+        if (rating > 5) rating = Math.ceil(rating / 2);
+        rating = Math.min(5, Math.max(1, rating));
+        const ratingTemplate = document.getElementById(`library-result-rating-${rating}`);
+        result.querySelector("[data-rating]").append(ratingTemplate.content.cloneNode(true));
+
+        const button = result.querySelector("[data-remove-movie]");
+        if (button) {
+          button.dataset.id = movie.id;
+          button.dataset.movie = title;
+        }
+
+        results.append(result);
+      }
+
+      container.append(results);
+    }
+  }
+</script>
+{% endmacro %}

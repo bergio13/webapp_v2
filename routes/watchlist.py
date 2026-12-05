@@ -26,7 +26,7 @@ def personal_watchlist():
     if wl:
         items = get_watchlist_items(wl['id'])
         
-    return render_template("watchlist.html", items=items, is_shared=False, session=session)
+    return render_template("library/watchlist.html", items=items, is_shared=False, session=session)
 
 @watchlist_bp.route("/watchlist/shared/<int:friend_id>", methods=["GET"])
 @login_required
@@ -43,7 +43,7 @@ def shared_watchlist(friend_id):
         items = get_watchlist_items(wl['id'])
         
     return render_template(
-        "watchlist.html", 
+        "library/watchlist.html",
         items=items, 
         is_shared=True, 
         friend_username=friend[0]['username'], 

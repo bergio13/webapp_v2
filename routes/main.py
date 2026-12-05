@@ -31,10 +31,8 @@ from extensions import cache, limiter
 from services import tmdb_service
 from utils import (
     dict_months,
-    get_current_year_month,
     get_watched_title_year_lookup,
     make_user_cache_key,
-    months,
 )
 
 main_bp = Blueprint("main", __name__)
@@ -186,46 +184,34 @@ def hello():
 # Movie list views
 # ---------------------------------------------------------------------------
 
-@main_bp.route("/lista")
-@login_required
-def lista():
-    year_now, _ = get_current_year_month()
+def _render_library(user_id, friend_username=None):
     try:
-        movies, total_count = get_movies_paginated(current_user.id, page=1, limit=50)
+        movies, total_count = get_movies_paginated(user_id, page=1, limit=50)
     except Exception:
-        from flask import current_app
-        current_app.logger.exception("Failed to load user list")
+        current_app.logger.exception("Failed to load library for user %s", user_id)
         movies = []
         total_count = 0
         flash("Something went wrong, please refresh the page", category="error")
     return render_template(
-        "lista1.html", movies=movies, total_count=total_count, months=months, year_now=year_now, dict_months=dict_months
+        "library/index.html", movies=movies, total_count=total_count, friend_username=friend_username
     )
+
+
+@main_bp.route("/lista")
+@login_required
+def lista():
+    return _render_library(current_user.id)
 
 
 @main_bp.route("/list/<username>")
 def lista_user(username):
     user = get_user_id(username)
     if not user:
-        from flask import current_app
         current_app.logger.warning("Friend list requested for unknown user: %s", username)
         flash("User not found", category="error")
         return redirect("/friends" if current_user.is_authenticated else "/")
 
-    year_now, _ = get_current_year_month()
-    try:
-        movies, total_count = get_movies_paginated(user[0]["id"], page=1, limit=50)
-    except Exception:
-        from flask import current_app
-        current_app.logger.exception("Failed to load friend list for %s", username)
-        movies = []
-        total_count = 0
-        flash("Something went wrong, please refresh the page", category="error")
-    return render_template(
-        "_lista1.html",
-        movies=movies, total_count=total_count, months=months, year_now=year_now,
-        dict_months=dict_months, username=username,
-    )
+    return _render_library(user[0]["id"], friend_username=username)
 
 
 # ---------------------------------------------------------------------------

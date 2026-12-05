@@ -1,22 +1,15 @@
-{% from 'components/_sentiment_badge.html' import render_sentiment_badge %}
-{% extends 'base.html' %} {% block title %}Watched Movies{% endblock %} {% block
-body_class %} list_page{% endblock %} {% block body %}
+{% extends "base.html" %}
+{% from "library/_results.html" import library_card, library_row, library_result_templates %}
+{% set is_friend_library = friend_username is not none %}
+{% set can_remove = not is_friend_library %}
 
-<style>
-  .custom-toolbar-actions {
-    display: flex;
-    flex-direction: row;
-    align-items: center;
-    gap: 15px;
-  }
-  @media (max-width: 768px) {
-    .custom-toolbar-actions {
-      width: 100% !important;
-      justify-content: space-between !important;
-      margin-top: 10px;
-    }
-  }
-</style>
+{% block body_class %} list_page{% if is_friend_library %} list_page_friend_theme{% endif %}{% endblock %}
+{% block body %}
+
+{% if is_friend_library %}
+<canvas class="canvas_list" id="canvas"></canvas>
+<script src="{{ url_for('static', filename='js/canvas_bg.js') }}"></script>
+{% endif %}
 
 <!-- Preloader -->
 <div id="preloader" class="app-preloader">
@@ -27,20 +20,26 @@ body_class %} list_page{% endblock %} {% block body %}
 <div class="list_list app-panel app-panel-mobile" style="display: none">
   <!-- UNIFIED CYBER DECK PANEL -->
   <div class="cyber-deck-panel">
-    <!-- Top Row: Title, Watchlist Switcher & ASCII Database Metadata -->
+    <!-- Library navigation and entry count -->
     <div class="cyber-deck-header-row">
       <div class="cyber-deck-title-group">
         <h1 class="cyber-deck-heading">
-          <a href="/lista" class="cyber-deck-tab active">WATCHED</a>
-          <a href="/watchlist" class="cyber-deck-tab">WATCHLIST</a>
+          {% if is_friend_library %}
+          <a href="{{ url_for('main.lista_user', username=friend_username) }}" class="cyber-deck-tab active">WATCHED</a>
+          <a href="{{ url_for('profile.profile_friend', username=friend_username) }}" class="cyber-deck-tab">PROFILE</a>
+          <a href="{{ url_for('social.compare_taste', username=friend_username) }}" class="cyber-deck-tab">COMPARE</a>
+          {% else %}
+          <a href="{{ url_for('main.lista') }}" class="cyber-deck-tab active">WATCHED</a>
+          <a href="{{ url_for('watchlist.personal_watchlist') }}" class="cyber-deck-tab">WATCHLIST</a>
+          {% endif %}
         </h1>
       </div>
 
       <div class="cyber-deck-meta-badge">
         <span class="meta-bracket">╔═</span>
-        <span class="meta-dbname">WATCHED_LIST.db</span>
+        <span class="meta-dbname">{{ friend_username|upper if is_friend_library else 'WATCHED' }}_LIST.db</span>
         <span class="meta-sep">::</span>
-        <span class="meta-count" id="total-entries-badge">{{ total_count if total_count is defined else movies|length }} ENTRIES</span>
+        <span class="meta-count" id="total-entries-badge">{{ total_count }} ENTRIES</span>
         <span class="meta-bracket">═╝</span>
       </div>
     </div>
@@ -69,7 +68,9 @@ body_class %} list_page{% endblock %} {% block body %}
           <span class="filter-badge-count" id="filter-count-badge" style="display: none;">0</span>
         </button>
 
-        <a href="/add_movie" class="btn-add-cyber" title="Add New Entry">[ + ADD ]</a>
+        {% if can_remove %}
+        <a href="{{ url_for('movies.add_movie') }}" class="btn-add-cyber" title="Add New Entry">[ + ADD ]</a>
+        {% endif %}
 
         <div class="view-toggle" style="display: flex; gap: 6px;">
           <button id="btn-grid-view" class="view-toggle-btn active" title="Grid View" aria-label="Grid View">
@@ -115,10 +116,11 @@ body_class %} list_page{% endblock %} {% block body %}
         <button type="button" class="filter-chip chip-context" data-rewatch="1"><i class="fa-solid fa-repeat"></i> Rewatch</button>
 
         <span class="filter-chip-label" style="margin-left: 8px;">Breakdown:</span>
-        <a href="/directors" class="breakdown-pill"><i class="fa-solid fa-clapperboard"></i> Directors</a>
-        <a href="/genres" class="breakdown-pill"><i class="fa-solid fa-tags"></i> Genres</a>
-        <a href="/years" class="breakdown-pill"><i class="fa-solid fa-calendar"></i> Years</a>
-        <a href="/ratings" class="breakdown-pill"><i class="fa-solid fa-star"></i> Ratings</a>
+        {% for breakdown, icon in [('directors', 'clapperboard'), ('genres', 'tags'), ('years', 'calendar'), ('ratings', 'star')] %}
+        {% set endpoint = 'analytics.show_' ~ breakdown %}
+        {% set breakdown_url = url_for(endpoint ~ '_friends', username=friend_username) if is_friend_library else url_for(endpoint) %}
+        <a href="{{ breakdown_url }}" class="breakdown-pill"><i class="fa-solid fa-{{ icon }}"></i> {{ breakdown|title }}</a>
+        {% endfor %}
 
         <button type="button" class="filter-reset-btn" id="filter-reset-btn" style="display: none;">[ ✕ Reset Filters ]</button>
       </div>
@@ -136,6 +138,9 @@ body_class %} list_page{% endblock %} {% block body %}
       transition: all 0.3s ease;
       font-size: 1.2rem;
       backdrop-filter: blur(4px);
+    }
+    .list_page_friend_theme .view-toggle-btn {
+      padding: 8px 14px;
     }
     .view-toggle-btn.active {
       background: rgba(126, 181, 196, 0.15);
@@ -276,103 +281,31 @@ body_class %} list_page{% endblock %} {% block body %}
   <div id="view-grid-container" style="display: block;">
     <div class="library-grid" id="library-grid">
       {% for movie in movies %}
-      <div class="library-card">
-        <div class="card-poster-wrapper">
-          <img src="{{ movie['poster'] }}" class="card-poster" loading="lazy" alt="{{ movie['movie'] }}" onerror="this.onerror=null;this.src='https://placehold.co/500x750/0f172a/7eb5c4?text=No+Poster';" />
-          <div style="position: absolute; bottom: 8px; right: 8px;">
-            {{ render_sentiment_badge(movie['rating'], compact=True) }}
-          </div>
-        </div>
-        <div class="card-details">
-          <a href="/tmdb_redirect?title={{ movie['movie'] | urlencode }}&tv={{ '1' if movie.get('tv_show') else '0' }}" target="_blank" class="card-title">
-            {{ movie['movie'].upper() }}
-          </a>
-          <div class="card-meta">
-            {{ movie['director'].upper() }} • {{ movie['p_year'] }}
-          </div>
-          <div class="card-footer">
-            <div class="card-date">
-              {{ movie['v_date'].strftime('%b %Y') }}
-              {% if movie['cinema'] | int == 1 %}
-              <i class="fa-solid fa-film" title="Cinema"></i>
-              {% endif %}
-              {% if movie['rewatch'] | int == 1 %}
-              <i class="fa-solid fa-repeat" title="Rewatch"></i>
-              {% endif %}
-            </div>
-            <button type="button" class="small-remove-btn" 
-                    data-id="{{ movie['id'] }}" 
-                    data-movie="{{ movie['movie'] }}" 
-                    data-csrf="{{ csrf_token() }}"
-                    onclick="handleDelete(this)"
-                    title="Remove Movie">
-              x
-            </button>
-          </div>
-        </div>
-      </div>
+      {{ library_card(movie, can_remove) }}
       {% endfor %}
     </div>
   </div>
 
   <!-- Table View -->
   <div id="view-table-container" style="display: none;">
-    <div class="table-wrapper app-table-scroll app-table-scroll-mobile">
-      <table class="table-lista1 app-grid-table app-table-responsive app-table-mobile-width app-table-mobile-structured">
+    <div class="table-wrapper app-table-scroll app-table-scroll-mobile{% if is_friend_library %} app-table-scroll-mobile-extended{% endif %}">
+      <table class="table-lista1 app-grid-table app-table-responsive app-table-mobile-width{% if can_remove %} app-table-mobile-structured{% endif %}">
         <thead>
-          <tr style="text-align: left">
-            <th style="padding: 10px; cursor: pointer; color: var(--neon-cyan);" onclick="sortTable(0)">VIEW_DATE ↕</th>
-            <th style="padding: 10px"></th>
-            <th style="padding: 10px; cursor: pointer; color: var(--neon-cyan);" onclick="sortTable(2)">TITLE ↕</th>
-            <th style="padding: 10px; cursor: pointer; color: var(--neon-cyan);" onclick="sortTable(3, true)">YEAR ↕</th>
-            <th style="padding: 10px; cursor: pointer; color: var(--neon-cyan);" onclick="sortTable(4)">DIRECTOR ↕</th>
-            <th style="padding: 10px; cursor: pointer; color: var(--neon-cyan);" onclick="sortTable(5, true)">RATING ↕</th>
-            <th style="padding: 10px"></th>
+          <tr{% if can_remove %} style="text-align: left"{% endif %}>
+            {% for label in ['VIEW_DATE', '', 'TITLE', 'YEAR', 'DIRECTOR', 'RATING'] %}
+            {% if can_remove and label %}
+            <th style="padding: 10px; cursor: pointer; color: var(--neon-cyan);"
+                onclick="sortTable({{ loop.index0 }}{% if label in ['YEAR', 'RATING'] %}, true{% endif %})">{{ label }} ↕</th>
+            {% else %}
+            <th{% if can_remove %} style="padding: 10px"{% endif %}>{{ label }}</th>
+            {% endif %}
+            {% endfor %}
+            {% if can_remove %}<th style="padding: 10px"></th>{% endif %}
           </tr>
         </thead>
         <tbody>
           {% for movie in movies %}
-          <tr style="color: white">
-            <td style="padding: 10px" data-sort-value="{{ movie['v_date'].strftime('%Y-%m-%d') }}">
-              {{ movie['v_date'].strftime('%b %Y') }}
-              {% if movie['cinema'] | int == 1 %}
-              <i class="fa-solid fa-film" style="font-size: 16px"></i>
-              {% endif %}
-              {% if movie['rewatch'] | int == 1 %}
-              <i class="fa-solid fa-repeat" style="font-size: 16px"></i>
-              {% endif %}
-            </td>
-            <td style="padding: 10px">
-              <img
-                class="table-poster1 app-table-poster-responsive"
-                src="{{movie['poster']}}"
-                style="width: 50px"
-                loading="lazy"
-              />
-            </td>
-            <td style="padding: 10px">
-              <a
-                href="/tmdb_redirect?title={{movie['movie'] | urlencode}}&tv={{'1' if movie.get('tv_show') else '0'}}"
-                target="_blank"
-                style="color: inherit"
-                >{{movie['movie'].upper()}}</a
-              >
-            </td>
-            <td style="padding: 10px">{{movie['p_year']}}</td>
-            <td style="padding: 10px">{{movie['director'].upper()}}</td>
-            <td style="padding: 10px; text-align: center">
-              {{ render_sentiment_badge(movie['rating'], compact=True) }}
-            </td>
-            <td style="padding: 10px">
-              <button type="button" class="table-button-list app-table-action-danger" 
-                      data-id="{{ movie['id'] }}" 
-                      data-movie="{{ movie['movie'] }}" 
-                      data-csrf="{{ csrf_token() }}"
-                      onclick="handleDelete(this)">
-                X
-              </button>
-            </td>
-          </tr>
+          {{ library_row(movie, can_remove) }}
           {% endfor %}
         </tbody>
       </table>
@@ -387,12 +320,10 @@ body_class %} list_page{% endblock %} {% block body %}
   </p>
 </div>
 
-<script src="/static/js/grid.js"></script>
-{% with can_remove=true, icon_size=16 %}
-  {% include "components/_library_results.html" %}
-{% endwith %}
+{{ library_result_templates(can_remove) }}
 
 <script>
+{% if can_remove %}
   function confirmDeletion(movieName) {
     return confirm(`Are you sure you want to remove "${movieName}"?`);
   }
@@ -464,7 +395,13 @@ body_class %} list_page{% endblock %} {% block body %}
     rows.forEach(row => tbody.appendChild(row));
   }
 
-  // --- Reactive Filter State & Controller ---
+  document.querySelector(".list_list").addEventListener("click", (event) => {
+    const button = event.target.closest("[data-remove-movie]");
+    if (button) handleDelete(button);
+  });
+{% endif %}
+
+  const friendUsername = {{ friend_username|tojson }};
   const filterState = {
     search: "",
     rating: "",
@@ -658,6 +595,7 @@ body_class %} list_page{% endblock %} {% block body %}
       order: filterState.order
     });
 
+    if (friendUsername !== null) params.set("username", friendUsername);
     const url = `/api/movies?${params.toString()}`;
     
     try {
@@ -665,7 +603,7 @@ body_class %} list_page{% endblock %} {% block body %}
       const data = await response.json();
       
       const metaBadge = document.getElementById("total-entries-badge");
-      if (metaBadge && data.total_count !== undefined) {
+      if (friendUsername === null && metaBadge && data.total_count !== undefined) {
         metaBadge.textContent = `${data.total_count} ENTRIES`;
       }
       
@@ -673,7 +611,7 @@ body_class %} list_page{% endblock %} {% block body %}
       const gridContainer = document.getElementById("library-grid");
 
       if (data.movies && data.movies.length > 0) {
-        appendLibraryResults(data.movies, tbody, gridContainer, handleDelete);
+        appendLibraryResults(data.movies, tbody, gridContainer);
         filterState.page++;
       } else if (filterState.page === 1) {
         const emptyDiv = document.createElement("div");
@@ -722,5 +660,22 @@ body_class %} list_page{% endblock %} {% block body %}
     document.querySelector(".list_list").style.display = "block";
   };
 </script>
+
+{% if is_friend_library %}
+<script>
+  initCanvasBg({
+    canvasId: "canvas",
+    mode: "flow",
+    particleCount: 300,
+    colors: ["#26605a", "#338078", "#1a4a44", "#40968c"],
+    curve: 1.8,
+    zoom: 0.14,
+    cellSize: 20,
+    speedRange: [0.3, 1.4],
+    trailRange: [40, 380],
+    lineWidth: 1
+  });
+</script>
+{% endif %}
 
 {% endblock %}

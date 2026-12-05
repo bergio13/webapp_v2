@@ -83,13 +83,15 @@ python -m playwright install chromium
 python -m pytest browser_tests
 ```
 
-## Main Folders
+## Repository layout
 
-- **app.py**: Flask routes, UI logic, integrations
-- **database.py**: Supabase data access helpers
-- **auth/**: authentication and password reset blueprints
-- **templates/**: Jinja templates
-- **static/**: CSS and JavaScript assets
+- `app.py` creates the Flask app and registers extensions and blueprints.
+- `routes/` contains page and API handlers. `auth/` contains sign-in, registration, and password reset.
+- `database.py` contains Supabase data access. `services/` contains the TMDB and Discover integrations.
+- `templates/` groups account, analytics, library, and social templates by feature. `templates/components/` holds shared UI components.
+- `static/` serves browser assets and the PWA files.
+- `tests/` contains the Python and service-worker suites. `browser_tests/` runs Chromium against a local Flask app with fake services.
+- `scripts/` contains manual tools. From the repository root, `python -m scripts.check_email address@example.com` sends a test message through the configured email provider.
 
 ## Credits
 

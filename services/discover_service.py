@@ -8,7 +8,7 @@ import logging
 import os
 from hashlib import sha256
 
-from recommendation_service import (
+from services.recommendation_service import (
     DiscoverConfig,
     OpenRouterSettings,
     format_ai_response_to_html as _format_ai_response_to_html,
