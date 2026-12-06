@@ -1,0 +1,52 @@
+{% extends 'base.html' %}
+{% block page_title %}Discover | Kineto{% endblock %}
+{% block body_class %} discover-map-page{% endblock %}
+{% block head %}
+{{ super() }}
+<meta name="csrf-token" content="{{ csrf_token() }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/partials/_discovery-theme.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/partials/_discover.css') }}?v=6">
+{% endblock %}
+{% block content %}
+<main class="discover-main" id="discover" data-view="map">
+  <h1 class="sr-only">Discover</h1>
+  <div class="discover-container">
+    <section class="discover-toolbar" aria-label="Discover controls">
+      <label class="discover-search"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><span class="sr-only">Search loaded titles or directors</span><input id="discover-search" type="search" placeholder="Find a film or director…" autocomplete="off"></label>
+      <div class="discover-views" role="group" aria-label="Discover view"><button type="button" data-view="map" aria-pressed="true" aria-controls="discover-map-workspace"><i class="fa-solid fa-diagram-project" aria-hidden="true"></i>Map</button><button type="button" data-view="grid" aria-pressed="false" aria-controls="discover-results"><i class="fa-solid fa-border-all" aria-hidden="true"></i>Grid</button></div>
+      <details class="discover-filters" id="discover-filters" open>
+        <summary>Filters<span id="discover-filter-count" hidden></span></summary>
+        <div class="discover-filter-controls">
+          <div class="discover-formats" role="group" aria-label="Format"><button type="button" data-media="all" aria-pressed="true">All</button><button type="button" data-media="movie" aria-pressed="false">Films</button><button type="button" data-media="tv" aria-pressed="false">Series</button></div>
+          <label class="discover-genre"><span class="sr-only">Genre</span><select id="discover-genre"><option value="">All genres</option></select><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></label>
+          <div class="discover-scopes" role="group" aria-label="Watch status"><button type="button" data-scope="all" aria-pressed="true">Both</button><button type="button" data-scope="watched" aria-pressed="false">Watched</button><button type="button" data-scope="unwatched" aria-pressed="false">To discover</button></div>
+        </div>
+      </details>
+    </section>
+    <div class="discover-summary"><p id="discover-count">Your next watch is out there.</p><button type="button" id="discover-disliked-toggle" class="discover-text-button" aria-pressed="false" hidden>Show not interested</button></div>
+    <p id="discover-status" role="status" aria-live="polite">Loading your film map…</p>
+    <section class="discover-mobile-picks" id="discover-mobile-picks" aria-labelledby="discover-picks-heading" hidden>
+      <h2 id="discover-picks-heading">Top pick</h2>
+      <div id="discover-picks-list"></div>
+      <details id="discover-more-picks" hidden>
+        <summary>More picks</summary>
+        <div id="discover-extra-picks"></div>
+      </details>
+    </section>
+    <div class="discover-notice" id="discover-notice" role="status" aria-live="polite" hidden><h2 id="discover-notice-title"></h2><p id="discover-notice-copy"></p><button type="button" id="discover-retry" class="discover-button" hidden>Try again</button><button type="button" id="discover-clear" class="discover-button" hidden>Clear filters</button><button type="button" id="discover-use-grid" class="discover-button" hidden>Browse the grid</button></div>
+    <div class="discover-workspace" id="discover-map-workspace">
+      <section class="discover-map-shell" aria-label="Film similarity map">
+        <div class="discover-map-topline"><span><i class="fa-solid fa-compass" aria-hidden="true"></i> FIND YOUR NEXT FILM NEIGHBORHOOD</span><span id="discover-map-size"></span></div>
+        <svg id="discover-map" viewBox="0 0 1100 700" role="group" aria-label="Interactive film similarity map" aria-describedby="discover-map-help" tabindex="0"><g id="discover-map-camera"><g id="discover-map-clusters"></g><g id="discover-map-links"></g><g id="discover-map-nodes"></g></g></svg>
+        <div class="discover-map-bottom"><p id="discover-map-help">Open a neighborhood · Zoom in for posters<br><span>Select a film to reveal its connections.</span></p><div class="discover-map-controls" role="group" aria-label="Map navigation"><button type="button" id="discover-zoom-out" aria-label="Zoom out">−</button><button type="button" id="discover-zoom-in" aria-label="Zoom in">+</button><button type="button" id="discover-fit" aria-label="Return to the map overview">Overview</button></div></div>
+        <div class="discover-legend"><span><b class="discover-legend-watched" aria-hidden="true"></b>Watched</span><span><b class="discover-legend-recommended" aria-hidden="true"></b>To discover</span><span><b class="discover-legend-watchlist" aria-hidden="true"></b>In watchlist</span><span>Color marks each neighborhood</span></div>
+      </section>
+      <aside class="discover-panel" id="discover-panel" aria-label="Explore a film"><div class="discover-panel-heading"><span>FOLLOW A CONNECTION</span><i class="fa-solid fa-arrow-turn-down" aria-hidden="true"></i></div><div id="discover-selection"></div></aside>
+    </div>
+    <section id="discover-results" class="discover-results" aria-label="Films and series" hidden></section>
+    <p id="discover-coverage" class="discover-coverage"></p>
+    <noscript><p class="discover-notice">Enable JavaScript to explore your film map and recommendations.</p></noscript>
+  </div>
+</main>
+<script src="{{ url_for('static', filename='js/discover_feed.js') }}?v=8" defer></script>
+{% endblock %}

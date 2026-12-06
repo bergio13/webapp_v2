@@ -421,7 +421,7 @@ def build_user_watch_history_summary(
 
     # Work with a copy so callers keep their original ordering.
     ordered_movies = list(movies)
-    ordered_movies.sort(key=lambda x: x["v_date"], reverse=True)
+    ordered_movies.sort(key=lambda movie: str(movie.get("v_date") or ""), reverse=True)
 
     total_movies = len(ordered_movies)
 

@@ -326,7 +326,7 @@ def test_offline_fallback_can_open_the_fullscreen_menu(browser, app_url):
         expect(menu.get_by_role("link", name="Account")).to_be_visible()
 
 
-def test_signed_in_viewer_can_add_a_movie(signed_in_page, app_url):
+def test_signed_in_viewer_can_add_a_movie_and_find_it_in_discover(signed_in_page, app_url):
     page = signed_in_page
     page.set_viewport_size({"width": 390, "height": 844})
     page.goto(f"{app_url}/add_movie")
@@ -372,6 +372,16 @@ def test_signed_in_viewer_can_add_a_movie(signed_in_page, app_url):
     expect(movie_row).to_be_visible()
     expect(movie_row).to_contain_text(str(MOVIE["year"]))
     expect(movie_row).to_contain_text(MOVIE["director"].upper())
+
+    with page.expect_response(lambda response: "/api/discover/map?" in response.url) as reply:
+        page.goto(f"{app_url}/discover")
+    assert reply.value.ok
+    expect(page.get_by_text("Follow your curiosity", exact=True)).to_have_count(0)
+    page.get_by_role("button", name="Grid", exact=True).click()
+    watched_card = page.get_by_role("article").filter(
+        has=page.get_by_role("button", name="View Arrival details")
+    )
+    expect(watched_card.get_by_text("Watched", exact=True)).to_be_visible()
 
 
 def choose_watch_title(page, query, result):

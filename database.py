@@ -19,6 +19,26 @@ if not SUPABASE_URL or not SUPABASE_KEY:
 
 client: Client = create_client(SUPABASE_URL, SUPABASE_KEY)
 
+
+def _recommendation_client():
+    service_key = os.environ.get("SUPABASE_SERVICE_ROLE_KEY")
+    return create_client(SUPABASE_URL, service_key) if service_key else client
+
+
+def get_recommendation_state():
+    result = (
+        _recommendation_client()
+        .table("recommendation_state")
+        .select("active_path")
+        .eq("id", 1)
+        .execute()
+    )
+    return (result.data or [None])[0]
+
+
+def download_recommendation_snapshot(path):
+    return _recommendation_client().storage.from_("recommendation-snapshots").download(path)
+
 #############################################
 ######## USERS ##############################
 #############################################
@@ -122,29 +142,51 @@ def insert_movies(title, director, genre, p_year, v_date, rating, rewatch, tv_sh
         raise
 
 def get_movies(parent_id):
+    """Load the account's watched titles, including records beyond the API's default page."""
     try:
         from utils import format_display_title
-        data = client.table('lista').select('*').eq("parent_id", parent_id).execute()
-        lista_dicts = []
-        for row in data.data:
-            movie_dict = {
-                "id": row['lista_id'],
-                "movie": format_display_title(row['movie']),
-                "director": row['director'],
-                "genre": row['genre'],
-                "p_year": row['p_year'],
-                "v_date": datetime.strptime(row['v_date'], "%Y-%m-%d").date() if isinstance(row['v_date'], str) else row['v_date'],
-                "rating": row['rating'],
-                "rewatch": _normalize_flag(row.get('rewatch')),
-                "tv_show": _normalize_flag(row.get('tv_show')),
-                "poster": row['poster'],
-                "cinema": _normalize_flag(row.get('cinema'))
-            }
-            lista_dicts.append(movie_dict)
-        return lista_dicts
+
+        movies = []
+        page_size, offset = 500, 0
+        while True:
+            rows = (
+                client.table("lista")
+                .select("*")
+                .eq("parent_id", parent_id)
+                .order("lista_id")
+                .range(offset, offset + page_size - 1)
+                .execute()
+            ).data or []
+            for row in rows:
+                watched_on = row.get("v_date")
+                if isinstance(watched_on, str):
+                    try:
+                        watched_on = datetime.strptime(watched_on.strip()[:10], "%Y-%m-%d").date()
+                    except ValueError:
+                        watched_on = None
+                movie = {
+                    "id": row["lista_id"],
+                    "movie": format_display_title(row.get("movie")),
+                    "director": row.get("director"),
+                    "genre": row.get("genre"),
+                    "p_year": row.get("p_year"),
+                    "v_date": watched_on,
+                    "rating": row.get("rating"),
+                    "rewatch": _normalize_flag(row.get("rewatch")),
+                    "tv_show": _normalize_flag(row.get("tv_show")),
+                    "poster": row.get("poster"),
+                    "cinema": _normalize_flag(row.get("cinema")),
+                }
+                if row.get("tmdb_id"):
+                    movie["tmdb_id"] = row["tmdb_id"]
+                movies.append(movie)
+            if len(rows) < page_size:
+                return movies
+            offset += len(rows)
     except Exception as e:
         logger.error(f"Error fetching movies for {parent_id}: {e}")
         return []
+
 
 def get_movies_paginated(parent_id, order_column='v_date', desc=True, page=1, limit=50, search=None, rating=None, media_type=None, cinema=None, rewatch=None, year=None):
     start_index = (page - 1) * limit

@@ -29,7 +29,7 @@ from database import (
     search_users_by_query,
 )
 from flask_limiter.util import get_remote_address
-from extensions import limiter
+from extensions import cache, limiter
 from utils import get_user_watch_history_summary, get_watched_title_year_lookup
 
 social_bp = Blueprint("social", __name__)
@@ -168,6 +168,9 @@ def _get_limiter_user_key():
 @login_required
 @limiter.limit("5 per hour", key_func=_get_limiter_user_key, methods=["POST"])
 def discover():
+    if request.method == "GET":
+        return render_template("discover_feed.html", session=session)
+
     ai_response = None
     user_request = ""
     recommendation_mode = "similar"
@@ -220,6 +223,139 @@ def discover():
         discover_available_genres=DISCOVER_AVAILABLE_GENRES,
         session=session,
     )
+
+
+def _ranked_discover_items(snapshot, history, watch_items, media="all", genre=""):
+    from services.discovery_service import fingerprint, rank_items
+    from services.weight_space_ranker import model_version
+
+    strategy = os.environ.get("DISCOVERY_RANKING_STRATEGY", "weight_space").lower()
+    if strategy not in ("semantic", "hybrid", "graph", "weight_space"):
+        strategy = "weight_space"
+    ranking_version = model_version() if strategy == "weight_space" else strategy
+    ranking_key = fingerprint(
+        history, watch_items, [snapshot["version"], media, genre, strategy, ranking_version]
+    )
+    key = f"discover:v2:{current_user.id}:{ranking_key}"
+    result = cache.get(key)
+    if result is None:
+        if strategy == "graph":
+            from services.recommendation_graph import rank_graph
+
+            result = rank_graph(snapshot, history, watch_items, media, genre)
+        else:
+            result = rank_items(snapshot, history, watch_items, media, genre, strategy=strategy)
+        cache.set(key, result, timeout=600)
+    return result, ranking_key
+
+
+def _preview_discover_items(history, show_disliked=False):
+    from pathlib import Path
+
+    from services import discovery_feedback as feedback
+    from services.discovery_service import rank_items
+
+    if not feedback.enabled() or not feedback.assignments(current_user.id):
+        return None
+    path = Path(feedback.ROOT) / "instance/recommendation_preview_catalog.json"
+    if not path.exists():
+        return None
+    items = json.loads(path.read_text(encoding="utf-8"))
+    unwatched = rank_items({"items": items, "dimensions": 0}, history)
+    return feedback.preview(current_user.id, unwatched, show_disliked)
+
+
+def _discover_snapshot():
+    from services.discovery_service import load_snapshot
+
+    snapshot = load_snapshot()
+    if snapshot is None:
+        from services.corpus_service import CORE_CINEPHILE_MASTERWORKS
+
+        snapshot = {
+            "version": "curated-fallback",
+            "dimensions": 0,
+            "items": CORE_CINEPHILE_MASTERWORKS,
+        }
+    return snapshot
+
+
+@social_bp.route("/api/discover/map")
+@login_required
+def discover_map():
+    from database import get_or_create_personal_watchlist, get_watchlist_items
+    from services.discovery_map import build_map
+    from services.discovery_service import fingerprint
+
+    snapshot = _discover_snapshot()
+    history = get_movies(current_user.id) or []
+    watchlist = get_or_create_personal_watchlist(current_user.id)
+    watch_items = get_watchlist_items(watchlist["id"]) if watchlist else []
+    candidates = _preview_discover_items(history, request.args.get("show_disliked") == "1")
+    preview = candidates is not None
+    if preview:
+        ranking_key = fingerprint(history, watch_items, [snapshot["version"], candidates])
+    else:
+        candidates, ranking_key = _ranked_discover_items(snapshot, history, watch_items)
+    key = f"discover-map:v4:{current_user.id}:{preview}:{ranking_key}"
+    result = cache.get(key)
+    if result is None:
+        result = build_map(snapshot, history, candidates, watch_items)
+        result["preview"] = preview
+        cache.set(key, result, timeout=600)
+    return jsonify(result)
+
+
+@social_bp.route("/api/discover/recommendations")
+@login_required
+def discover_recommendations():
+    from database import get_or_create_personal_watchlist, get_watchlist_items
+
+    media = request.args.get("media_type", "all")
+    if media not in ("all", "movie", "tv"):
+        return jsonify(error="Invalid media type"), 400
+    try:
+        limit = min(50, max(1, int(request.args.get("limit", 20))))
+        offset = max(0, int(request.args.get("offset", 0)))
+    except ValueError:
+        return jsonify(error="Invalid pagination"), 400
+    snapshot = _discover_snapshot()
+    history = get_movies(current_user.id) or []
+    watchlist = get_or_create_personal_watchlist(current_user.id)
+    watch_items = get_watchlist_items(watchlist["id"]) if watchlist else []
+    genre = request.args.get("genre", "").strip()
+    result, _ = _ranked_discover_items(snapshot, history, watch_items, media, genre)
+    return jsonify(
+        items=result[offset : offset + limit],
+        offset=offset,
+        total=len(result),
+        snapshot_version=snapshot["version"],
+        has_more=offset + limit < len(result),
+    )
+
+
+@social_bp.route("/api/discover/local-preview", methods=["GET", "POST"])
+@login_required
+def local_discover_preview():
+    from services import discovery_feedback as feedback
+
+    if not feedback.enabled() or not feedback.assignments(current_user.id):
+        return jsonify(error="Local preview unavailable"), 404
+    if request.method == "POST":
+        data = request.get_json(silent=True)
+        if (
+            not isinstance(data, dict)
+            or not isinstance(data.get("key"), str)
+            or not feedback.save(current_user.id, data["key"], data.get("answer"))
+        ):
+            return jsonify(error="Invalid feedback"), 400
+        return jsonify(success=True)
+    result = _preview_discover_items(
+        get_movies(current_user.id) or [], request.args.get("show_disliked") == "1"
+    )
+    if result is None:
+        return jsonify(error="Local preview unavailable"), 404
+    return jsonify(items=result)
 
 
 @social_bp.route("/api/recommend_stream", methods=["POST"])

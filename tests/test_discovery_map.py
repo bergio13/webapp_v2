@@ -1,0 +1,273 @@
+from datetime import date, timedelta
+
+from flask_login import login_user
+
+
+def film(index, **kwargs):
+    return dict(
+        title=f"Film {index}",
+        tmdb_id=index,
+        year=2000,
+        genres="Drama",
+        embedding=[1, index / 1000],
+        **kwargs,
+    )
+
+
+def test_map_bounds_landmarks_and_discoveries_without_exposing_vectors(app_module):
+    from services.discovery_map import build_map
+
+    items = [film(i) for i in range(1, 401)]
+    history = [
+        dict(
+            movie=f"Film {i}",
+            tmdb_id=i,
+            rating=5 if i <= 50 else 3,
+            v_date=(date(2020, 1, 1) + timedelta(days=i)).isoformat(),
+        )
+        for i in range(1, 151)
+    ]
+    data = build_map({"items": items, "dimensions": 2, "version": "test"}, history, items)
+    watched = {node["tmdb_id"] for node in data["nodes"] if node["is_watched"]}
+    assert watched == set(range(1, 51)) | set(range(101, 151))
+    assert len(data["nodes"]) == 300
+    assert data["coverage"] == {
+        "watched_total": 150,
+        "watched_matched": 150,
+        "watched_shown": 100,
+        "recommendations_shown": 200,
+        "metadata_only": 0,
+    }
+    ids = {node["id"] for node in data["nodes"]}
+    assert len(ids) == 300
+    assert all("embedding" not in node and "reason" not in node for node in data["nodes"])
+    pairs = set()
+    for link in data["links"]:
+        assert link["source"] in ids and link["target"] in ids
+        assert link["source"] != link["target"] and 0 < link["weight"] <= 1
+        pairs.add(tuple(sorted((link["source"], link["target"]))))
+    assert len(pairs) == len(data["links"]) <= 1200
+    assert data == build_map({"items": items, "dimensions": 2, "version": "test"}, history, items)
+
+
+def test_map_matches_history_and_legacy_candidates_without_duplicate_landmarks(app_module):
+    from services.discovery_map import build_map
+
+    snapshot = {"version": "v", "dimensions": 2, "items": [film(1), film(2)]}
+    history = [
+        {"movie": "Film 1", "p_year": 2000, "rating": 5, "v_date": "2024-01-01"},
+        {"movie": "Film 1", "p_year": 2000, "rating": 2, "v_date": "2025-01-01"},
+        {
+            "movie": "Outside catalog",
+            "p_year": 2000,
+            "genre": "Drama",
+            "director": "A Director",
+            "poster": "/static/icona1.png",
+        },
+    ]
+    candidates = [
+        {"title": "Film 1", "year": 2000},
+        {"title": "Film 2", "year": 2000, "feedback_key": "preview:2", "feedback": "interested"},
+    ]
+    data = build_map(snapshot, history, candidates, [{"movie": "Film 2", "p_year": 2000}])
+    assert len(data["nodes"]) == 3
+    watched, outside_catalog, recommended = data["nodes"]
+    assert watched["id"] == "movie:1" and watched["rating"] == 2
+    assert outside_catalog["title"] == "Outside catalog"
+    assert outside_catalog["is_watched"] and not outside_catalog["has_embedding"]
+    assert outside_catalog["director"] == "A Director"
+    assert outside_catalog["poster"] == "/static/icona1.png"
+    assert any(outside_catalog["id"] in (link["source"], link["target"]) for link in data["links"])
+    assert recommended["id"] == "movie:2" and recommended["is_watchlist"]
+    assert recommended["feedback_key"] == "preview:2"
+    assert recommended["has_embedding"]
+    assert data["coverage"]["watched_total"] == 2
+    assert data["coverage"]["watched_matched"] == 1
+    assert data["coverage"]["watched_shown"] == 2
+
+
+def test_map_metadata_fallback_and_unconnected_titles(app_module):
+    from services.discovery_map import build_map
+
+    snapshot = {"version": "fallback", "dimensions": 0, "items": []}
+    data = build_map(
+        snapshot, [], [{"title": "A", "genres": "Drama"}, {"title": "B", "genres": "Comedy"}]
+    )
+    assert len(data["nodes"]) == 2 and data["links"] == []
+    assert data["coverage"]["metadata_only"] == 2
+    data = build_map(
+        snapshot, [], [{"title": "A", "genres": "Drama"}, {"title": "B", "genres": "Drama"}]
+    )
+    assert len(data["links"]) == 1
+    assert build_map(snapshot, [], [])["nodes"] == []
+
+
+def test_map_keeps_films_and_series_with_same_tmdb_id_distinct(app_module):
+    from services.discovery_map import build_map
+
+    items = [film(1), film(1, is_tv=True)]
+    data = build_map({"items": items, "dimensions": 2}, [], items)
+    assert {node["id"] for node in data["nodes"]} == {"movie:1", "tv:1"}
+
+
+def test_map_clusters_similar_features_with_stable_membership_and_real_genre_labels(app_module):
+    from services.discovery_map import build_map
+
+    items = []
+    for group, genre in enumerate(["Comedy", "Science Fiction", "Thriller"]):
+        vector = [int(group == index) for index in range(3)]
+        items.extend(
+            dict(
+                title=f"{genre} {index}", tmdb_id=group * 20 + index, genres=genre, embedding=vector
+            )
+            for index in range(1, 19)
+        )
+    snapshot = {"version": "cluster-test", "dimensions": 3, "items": items}
+    data = build_map(snapshot, [], items)
+    assert len(data["clusters"]) == 3
+    assert {cluster["label"] for cluster in data["clusters"]} == {
+        "Comedy",
+        "Science Fiction",
+        "Thriller",
+    }
+    membership = {node["id"]: node["cluster_id"] for node in data["nodes"]}
+    for cluster in data["clusters"]:
+        members = [node for node in data["nodes"] if node["cluster_id"] == cluster["id"]]
+        assert len(members) == cluster["count"] == 18
+        assert len({node["genres"] for node in members}) == 1
+        assert cluster["representative"] in {node["id"] for node in members}
+    reordered = build_map(dict(snapshot, items=list(reversed(items))), [], list(reversed(items)))
+    assert reordered["clusters"] == data["clusters"]
+    assert {node["id"]: node["cluster_id"] for node in reordered["nodes"]} == membership
+
+
+def test_map_clusters_work_with_metadata_only_or_missing_features(app_module):
+    from services.discovery_map import build_map
+
+    items = [
+        dict(title=f"{genre} {index}", genres=genre, director="Unknown")
+        for genre in ["Comedy", "Science Fiction", "Thriller"]
+        for index in range(18)
+    ]
+    data = build_map({"dimensions": 0, "items": items}, [], items)
+    assert len(data["clusters"]) == 3
+    assert data["coverage"]["metadata_only"] == 54
+    data = build_map({"dimensions": 0, "items": []}, [], [{"title": "Unknown"}])
+    assert len(data["clusters"]) == 1
+    assert data["clusters"][0]["label"] == "Film neighborhood"
+    assert build_map({"items": []}, [], [])["clusters"] == []
+
+
+def test_neighborhood_labels_do_not_promote_a_rare_genre_over_the_majority(app_module):
+    from services.discovery_map import build_map
+
+    items = [
+        {"title": f"Drama {index}", "genres": "Drama, War" if index < 2 else "Drama"}
+        for index in range(8)
+    ]
+    data = build_map({"dimensions": 0, "items": items}, [], items)
+    assert len(data["clusters"]) == 1
+    assert data["clusters"][0]["label"] == "Drama"
+
+
+def test_map_route_requires_authentication(client):
+    assert client.get("/api/discover/map").status_code in (302, 401)
+
+
+def test_map_route_caches_and_invalidates_for_history_model_and_watchlist(app_module, monkeypatch):
+    from auth.auth import User
+    from extensions import cache
+    from routes import social
+
+    cache.clear()
+    history, watchlist = [], []
+    snapshot = {"version": "map-route-v1", "dimensions": 2, "items": [film(1), film(2)]}
+    monkeypatch.setattr(social, "get_movies", lambda _: history)
+    monkeypatch.setattr(social, "_preview_discover_items", lambda *args: None)
+    monkeypatch.setattr("database.get_or_create_personal_watchlist", lambda _: {"id": 7})
+    monkeypatch.setattr("database.get_watchlist_items", lambda _: watchlist)
+    monkeypatch.setattr("services.discovery_service.load_snapshot", lambda: snapshot)
+    monkeypatch.setattr("services.weight_space_ranker.model_version", lambda: "model-a")
+    monkeypatch.setenv("DISCOVERY_RANKING_STRATEGY", "weight_space")
+    monkeypatch.setattr(
+        "services.discovery_service.rank_items",
+        lambda *args, **kwargs: [
+            snapshot["items"][0],
+            dict(snapshot["items"][1], reason="Similar to Film 1"),
+        ],
+    )
+    calls = []
+    from services.discovery_map import build_map
+
+    def counted(*args):
+        calls.append(1)
+        return build_map(*args)
+
+    monkeypatch.setattr("services.discovery_map.build_map", counted)
+    with app_module.app.test_request_context("/api/discover/map"):
+        login_user(User(id=42, username="tester", email="test@example.com"))
+        assert len(social.discover_map().get_json()["nodes"]) == 2
+        social.discover_map()
+        assert len(calls) == 1
+        history.append({"tmdb_id": 1, "rating": 5})
+        watched, recommended = social.discover_map().get_json()["nodes"]
+        assert watched["is_watched"] and "reason" not in watched
+        assert recommended["reason"] == "Similar to Film 1"
+        watchlist.append({"tmdb_id": 2})
+        assert social.discover_map().get_json()["nodes"][1]["is_watchlist"]
+        monkeypatch.setattr("services.weight_space_ranker.model_version", lambda: "model-b")
+        social.discover_map()
+        snapshot["version"] = "map-route-v2"
+        social.discover_map()
+        assert len(calls) == 5
+    cache.clear()
+
+
+def test_map_route_preserves_preview_candidates_and_feedback(app_module, monkeypatch):
+    from auth.auth import User
+    from extensions import cache
+    from routes import social
+
+    cache.clear()
+    candidate = film(2, feedback_key="movie:2", feedback="interested")
+    monkeypatch.setattr(social, "get_movies", lambda _: [])
+    monkeypatch.setattr("database.get_or_create_personal_watchlist", lambda _: None)
+    monkeypatch.setattr(
+        social,
+        "_discover_snapshot",
+        lambda: {"version": "preview", "dimensions": 2, "items": [candidate]},
+    )
+    monkeypatch.setattr(
+        social,
+        "_preview_discover_items",
+        lambda history, show: [
+            dict(candidate, feedback="not_interested" if show else "interested")
+        ],
+    )
+    with app_module.app.test_request_context("/api/discover/map?show_disliked=1"):
+        login_user(User(id=42, username="tester", email="test@example.com"))
+        data = social.discover_map().get_json()
+        assert data["preview"] and data["nodes"][0]["feedback"] == "not_interested"
+        assert data["nodes"][0]["feedback_key"] == "movie:2"
+    cache.clear()
+
+
+def test_discover_page_has_shared_theme_and_accessible_controls(app_module):
+    from auth.auth import User
+    from routes.social import discover
+
+    with app_module.app.test_request_context("/discover"):
+        login_user(User(id=42, username="tester", email="test@example.com"))
+        html = discover()
+    assert "discover-map-page" in html and "partials/_discover.css" in html
+    assert 'class="discover-masthead"' not in html
+    assert "FOLLOW YOUR CURIOSITY" not in html
+    assert 'aria-label="Discover view"' in html
+    assert 'aria-label="Watch status"' in html
+    assert 'data-scope="all" aria-pressed="true">Both</button>' in html
+    assert 'data-scope="watched" aria-pressed="false">Watched</button>' in html
+    assert 'data-scope="unwatched" aria-pressed="false">To discover</button>' in html
+    assert 'aria-label="Film similarity map"' in html
+    assert 'id="discover-status" role="status" aria-live="polite"' in html
+    assert "Films and series inspired by your favorites" not in html
+    assert 'href="/discover" aria-current="page"' in html
