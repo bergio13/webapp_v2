@@ -19,9 +19,9 @@ from flask import (
 from flask_login import current_user, login_required
 
 from database import (
-    get_monthly_movies,
     get_movies_paginated,
     get_or_create_personal_watchlist,
+    get_recent_movies,
     get_user_id,
     get_watchlist_items,
     get_yearly_cinema_count,
@@ -29,8 +29,8 @@ from database import (
 )
 from extensions import cache, limiter
 from services import tmdb_service
+from services.cinema_trivia import get_daily_trivia
 from utils import (
-    dict_months,
     get_watched_title_year_lookup,
     make_user_cache_key,
 )
@@ -46,137 +46,75 @@ def animation():
     return render_template("animation.html", session=session)
 
 
+def _home_movie_rating(value):
+    try:
+        numeric = float(value)
+        if math.isfinite(numeric):
+            return max(1, min(5, math.ceil(numeric / 2) if numeric > 5 else numeric))
+    except (TypeError, ValueError):
+        pass
+    return 3
+
+
 @main_bp.route("/home")
 def hello():
-    if not current_user.is_authenticated:
-        return render_template("home.html", movies=[], total=0, avg_rating=0, cinema=0, highest_rated=None, top_movies=[], hero_data={})
-    try:
-        now = datetime.datetime.now()
-        current_year, month_now = now.year, now.month
-        month_name = dict_months.get(month_now, now.strftime("%B")).upper()
-        
-        movies = get_monthly_movies(current_user.id, month_now)
-        def _get_sentiment_val(r):
-            try:
-                v = float(r)
-                return math.ceil(v / 2.0) if v > 5 else v
-            except (TypeError, ValueError):
-                return 3.0
+    daily_trivia = get_daily_trivia()
+    now = datetime.datetime.now()
+    movies, watchlist_items, radar_movies = [], [], []
+    yearly_count, yearly_cinema_count = 0, 0
 
-        total_this_month = len(movies)
-        avg_rating = (
-            round(sum(_get_sentiment_val(m["rating"]) for m in movies) / total_this_month, 1)
-            if total_this_month > 0 else 0
-        )
-        cinema_trips = sum(1 for m in movies if int(m.get("cinema", 0)) == 1)
-        
-        # 1. Fetch Watchlist items for Watchlist Pick
-        watchlist_items = []
+    if current_user.is_authenticated:
+        user_id = current_user.id
         try:
-            wl = get_or_create_personal_watchlist(current_user.id)
-            if wl:
-                watchlist_items = get_watchlist_items(wl['id'])
+            movies = get_recent_movies(user_id, today=now.date())
         except Exception:
-            watchlist_items = []
-            
-        # 2. Fetch Yearly Movie & Cinema Counts (52 Movies / 12 Cinema Trips)
+            current_app.logger.exception("Failed to load the recent movie log")
+            flash("Something went wrong, please refresh the page", category="error")
         try:
-            yearly_count = get_yearly_movie_count(current_user.id, current_year)
+            watchlist = get_or_create_personal_watchlist(user_id)
+            if watchlist:
+                watchlist_items = get_watchlist_items(watchlist["id"]) or []
         except Exception:
-            yearly_count = total_this_month
+            current_app.logger.exception("Failed to load Home watchlist picks")
+        yearly_count = get_yearly_movie_count(user_id, now.year) or 0
+        yearly_cinema_count = get_yearly_cinema_count(user_id, now.year) or 0
+        radar_movies = _get_now_playing()
 
-        try:
-            yearly_cinema_count = get_yearly_cinema_count(current_user.id, current_year)
-        except Exception:
-            yearly_cinema_count = cinema_trips
+    weekday = now.weekday()
+    if weekday in (2, 3) and radar_movies:
+        default_mode = "radar"
+    elif watchlist_items or not current_user.is_authenticated:
+        default_mode = "watchlist"
+    elif radar_movies:
+        default_mode = "radar"
+    else:
+        default_mode = "goal"
 
-        current_week = now.isocalendar()[1]
-        yearly_target = 52
-        cinema_target = 12
-        pace_diff = yearly_count - current_week
-            
-        # 3. Fetch Now In Theaters for Cinema Radar
-        radar_movies = []
-        try:
-            api_key = os.environ.get("TMDB_API_KEY")
-            if api_key:
-                url = f"https://api.themoviedb.org/3/movie/now_playing?api_key={api_key}&language=en-US&page=1"
-                resp = http_requests.get(url, timeout=3.5)
-                if resp.status_code == 200:
-                    data = resp.json()
-                    for m in (data.get("results") or [])[:8]:
-                        p = m.get("poster_path")
-                        b = m.get("backdrop_path")
-                        if p:
-                            radar_movies.append({
-                                "id": m.get("id"),
-                                "title": m.get("title", ""),
-                                "poster": f"https://image.tmdb.org/t/p/w342{p}",
-                                "backdrop": f"https://image.tmdb.org/t/p/w780{b}" if b else f"https://image.tmdb.org/t/p/w342{p}",
-                                "rating": round(m.get("vote_average", 0), 1),
-                                "overview": m.get("overview", ""),
-                                "year": (m.get("release_date") or "")[:4],
-                            })
-        except Exception:
-            radar_movies = []
-
-        # 4. Determine Contextual Default Mode
-        # Friday (4) / Saturday (5) -> Watchlist Pick (Weekend Movie Night)
-        # Wednesday (2) / Thursday (3) / Weekdays -> Cinema Radar (Theatrical premieres)
-        # Monday (0) / Tuesday (1) / Sunday (6) -> Goal & Pace / Watchlist
-        weekday = now.weekday()
-        if weekday in (4, 5) and watchlist_items:
-            default_mode = "watchlist"
-        elif weekday in (2, 3) and radar_movies:
-            default_mode = "radar"
-        elif watchlist_items:
-            default_mode = "watchlist"
-        elif radar_movies:
-            default_mode = "radar"
-        else:
-            default_mode = "goal"
-
-        # Top-rated titles
-        top_movies = []
-        if movies:
-            max_rating = max(_get_sentiment_val(m["rating"]) for m in movies)
-            if max_rating >= 4.0:
-                top_movies = [m for m in movies if _get_sentiment_val(m["rating"]) == max_rating]
-        highest_rated = top_movies[0] if top_movies else None
-
-        hero_data = {
-            "default_mode": default_mode,
-            "weekday": weekday,
-            "month_name": month_name,
-            "watchlist_items": watchlist_items,
-            "radar_movies": radar_movies,
-            "yearly_count": yearly_count,
-            "yearly_target": yearly_target,
-            "yearly_pct": min(100, int((yearly_count / float(yearly_target)) * 100)) if yearly_count > 0 else 0,
-            "current_week": current_week,
-            "pace_diff": pace_diff,
-            "yearly_cinema_count": yearly_cinema_count,
-            "cinema_target": cinema_target,
-            "cinema_pct": min(100, int((yearly_cinema_count / float(cinema_target)) * 100)) if yearly_cinema_count > 0 else 0,
-        }
-    except Exception:
-        from flask import current_app
-        current_app.logger.exception("Failed to load home monthly movies")
-        movies, total_this_month, avg_rating, cinema_trips, highest_rated, top_movies, hero_data = [], 0, 0, 0, None, [], {
-            "default_mode": "watchlist", "watchlist_items": [], "radar_movies": [], "yearly_count": 0, "yearly_target": 52, "yearly_pct": 0, "yearly_cinema_count": 0, "cinema_target": 12, "cinema_pct": 0, "current_week": 1, "pace_diff": 0, "month_name": "MONTH"
-        }
-        flash("Something went wrong, please refresh the page", category="error")
-
+    average = (
+        round(sum(_home_movie_rating(movie["rating"]) for movie in movies) / len(movies), 1)
+        if movies
+        else 0
+    )
+    current_week = now.isocalendar().week
     return render_template(
         "home.html",
         session=session,
         movies=movies,
-        total=total_this_month,
-        avg_rating=avg_rating,
-        cinema=cinema_trips,
-        highest_rated=highest_rated,
-        top_movies=top_movies,
-        hero_data=hero_data,
+        total=len(movies),
+        avg_rating=average,
+        cinema=sum(m["cinema"] == 1 for m in movies),
+        hero_data={
+            "default_mode": default_mode,
+            "watchlist_items": watchlist_items,
+            "radar_movies": radar_movies,
+            "yearly_count": yearly_count,
+            "yearly_pct": min(100, yearly_count * 100 // 52),
+            "current_week": current_week,
+            "pace_diff": yearly_count - current_week,
+            "yearly_cinema_count": yearly_cinema_count,
+            "cinema_pct": min(100, yearly_cinema_count * 100 // 12),
+        },
+        daily_trivia=daily_trivia,
     )
 
 
@@ -309,35 +247,51 @@ def api_movie_details():
     })
 
 
-@main_bp.route("/api/now-playing")
-@login_required
-@cache.cached(timeout=3600)
-def api_now_playing():
-    """Return up to 8 movies currently playing in cinemas (TMDB now_playing)."""
+def _get_now_playing():
+    """Share the latest cinema listings between the Home hero and release feed."""
+    cache_key = "home_now_playing"
+    cached = cache.get(cache_key)
+    if cached is not None:
+        return cached
+
     api_key = os.environ.get("TMDB_API_KEY")
     if not api_key:
-        return jsonify({"movies": []})
+        return []
     try:
-        url = (
-            f"https://api.themoviedb.org/3/movie/now_playing"
-            f"?api_key={api_key}&language=en-US&page=1"
+        url = "https://api.themoviedb.org/3/movie/now_playing"
+        response = http_requests.get(
+            url, params={"api_key": api_key, "language": "en-US", "page": 1}, timeout=3.5
         )
-        resp = http_requests.get(url, timeout=5)
-        data = resp.json()
+        response.raise_for_status()
         movies = []
-        for m in (data.get("results") or [])[:8]:
-            poster = m.get("poster_path")
-            if poster:
-                movies.append({
-                    "id": m.get("id"),
-                    "title": m.get("title", ""),
-                    "poster": f"https://image.tmdb.org/t/p/w185{poster}",
-                    "rating": round(m.get("vote_average", 0), 1),
-                    "year": (m.get("release_date") or "")[:4],
-                })
-        return jsonify({"movies": movies})
-    except Exception:
-        return jsonify({"movies": []})
+        for movie in (response.json().get("results") or [])[:8]:
+            poster_path = movie.get("poster_path")
+            if not poster_path:
+                continue
+            poster = f"https://image.tmdb.org/t/p/w185{poster_path}"
+            backdrop = movie.get("backdrop_path")
+            movies.append({
+                "id": movie.get("id"),
+                "title": movie.get("title", ""),
+                "poster": poster,
+                "rating": round(movie.get("vote_average") or 0, 1),
+                "year": (movie.get("release_date") or "")[:4],
+                "backdrop": f"https://image.tmdb.org/t/p/w780{backdrop}" if backdrop else poster,
+                "overview": movie.get("overview") or "",
+            })
+        cache.set(cache_key, movies, timeout=3600)
+        return movies
+    except (http_requests.RequestException, ValueError):
+        return []
+
+
+@main_bp.route("/api/now-playing")
+@login_required
+def api_now_playing():
+    """Return up to 8 movies currently playing in cinemas."""
+    fields = ("id", "title", "poster", "rating", "year")
+    movies = [{field: movie[field] for field in fields} for movie in _get_now_playing()]
+    return jsonify({"movies": movies})
 
 
 @main_bp.route("/api/upcoming")

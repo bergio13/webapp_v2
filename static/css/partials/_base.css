@@ -51,9 +51,48 @@ body::before {
   background-clip: padding-box;
 }
 
+/* Both viewport themes use the rounded track and inset thumb above. */
+:root {
+  --page-scrollbar-track: rgb(10 14 20 / 50%);
+  --page-scrollbar-thumb: rgb(131 111 255 / 40%);
+  --page-scrollbar-hover: rgb(131 111 255 / 80%);
+  --page-scrollbar-track-inset: 0;
+  --page-scrollbar-thumb-inset: 2px;
+}
+
+:root[data-theme="dark"] {
+  --page-scrollbar-track: rgb(142 159 174 / 42%);
+  --page-scrollbar-thumb: rgb(172 195 210 / 82%);
+  --page-scrollbar-hover: rgb(200 218 229 / 94%);
+  --page-scrollbar-track-inset: 1px;
+  --page-scrollbar-thumb-inset: 1px;
+}
+
+:is(:root, :root > body)::-webkit-scrollbar-track {
+  background-color: var(--page-scrollbar-track);
+  background-clip: padding-box;
+  border: var(--page-scrollbar-track-inset) solid transparent;
+}
+
+:is(:root, :root > body)::-webkit-scrollbar-thumb {
+  background-color: var(--page-scrollbar-thumb);
+  border-width: var(--page-scrollbar-thumb-inset);
+}
+
+:is(:root, :root > body)::-webkit-scrollbar-thumb:hover {
+  background-color: var(--page-scrollbar-hover);
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  :root[data-theme="dark"] {
+    scrollbar-color: var(--page-scrollbar-thumb) var(--page-scrollbar-track);
+  }
+
+  :root[data-theme="dark"] > body { scrollbar-color: auto; }
+}
+
 /* --- Layout skeleton --- */
 main {
-  margin-left: var(--layout-sidebar-offset);
   padding: 1rem;
 }
 
@@ -165,15 +204,9 @@ ul.add li { display: inline; }
 
 /* --- Small screens --- */
 @media only screen and (max-width: 600px) {
-  :root { --layout-sidebar-offset: 0rem; }
-
   main {
-    margin-left: var(--layout-sidebar-offset);
     padding: var(--layout-mobile-gutter);
-    padding-bottom: calc(
-      var(--layout-mobile-bottom-nav) + env(safe-area-inset-bottom, 0) +
-        var(--layout-mobile-gutter)
-    );
+    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + var(--layout-mobile-gutter));
   }
 
   h3 {

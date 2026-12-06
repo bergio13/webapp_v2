@@ -1,7 +1,7 @@
 import os
 import math
 import logging
-from datetime import datetime
+from datetime import datetime, timedelta
 from supabase import create_client, Client
 from dotenv import load_dotenv
 
@@ -237,6 +237,41 @@ def get_monthly_movies(parent_id, month):
     except Exception as e:
         logger.error(f"Error fetching monthly movies: {e}")
         return []
+
+def get_recent_movies(parent_id, today):
+    """Return the user's logs from today and the previous 29 calendar dates."""
+    from utils import format_display_title
+
+    start = today - timedelta(days=29)
+    end = today + timedelta(days=1)
+    response = (
+        client.table("lista")
+        .select("*")
+        .eq("parent_id", parent_id)
+        .gte("v_date", start.isoformat())
+        .lt("v_date", end.isoformat())
+        .order("v_date", desc=True)
+        .order("lista_id", desc=True)
+        .execute()
+    )
+    return [
+        {
+            "id": row["lista_id"],
+            "movie": format_display_title(row["movie"]),
+            "source_title": row["movie"],
+            "director": row["director"],
+            "p_year": row["p_year"],
+            "rating": row["rating"],
+            "rewatch": _normalize_flag(row.get("rewatch")),
+            "tv_show": _normalize_flag(row.get("tv_show")),
+            "poster": row["poster"],
+            "cinema": _normalize_flag(row.get("cinema")),
+            "season": row.get("season"),
+            "tmdb_id": row.get("tmdb_id"),
+        }
+        for row in response.data or []
+    ]
+
 
 def get_yearly_movie_count(parent_id, year=None):
     try:

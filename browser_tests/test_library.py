@@ -193,6 +193,139 @@ def signed_in_page(page: Page, app_url):
     return page
 
 
+def test_fullscreen_menu_keeps_focus_and_theme_controls(signed_in_page, app_url):
+    page = signed_in_page
+    page.emulate_media(color_scheme="light", reduced_motion="reduce")
+    page.set_viewport_size({"width": 1280, "height": 720})
+    trigger = page.get_by_role("button", name="MENU", exact=True)
+    menu = page.get_by_role("dialog", name="Navigation menu")
+
+    expect(menu).to_be_hidden()
+    expect(page.get_by_role("navigation", name="Primary")).to_be_hidden()
+    expect(page.get_by_role("link", name="Kineto landing page")).to_have_attribute("href", "/")
+    page.evaluate("window.scrollTo(0, 300)")
+    scroll_before_open = page.evaluate("window.scrollY")
+    assert scroll_before_open > 0
+
+    expect(trigger).to_be_enabled()
+    trigger.press("Enter")
+    expect(page.locator("#site-menu-open")).to_have_attribute("aria-expanded", "true")
+    expect(menu.get_by_role("button", name="CLOSE", exact=True)).to_be_focused()
+    expect(menu).to_have_css("background-color", "rgb(16, 16, 17)")
+    expect(page.locator("html")).to_have_css("overflow", "hidden")
+    assert menu.bounding_box() == {"x": 0, "y": 0, "width": 1280, "height": 720}
+    assert page.evaluate("window.scrollY") == scroll_before_open
+
+    theme_toggle = menu.locator(".site-nav-bar").get_by_role("button", name="Switch to dark mode")
+    expect(theme_toggle).to_be_in_viewport(ratio=1)
+    page.keyboard.press("Shift+Tab")
+    expect(theme_toggle).to_be_focused()
+    page.keyboard.press("Tab")
+    expect(menu.get_by_role("button", name="CLOSE", exact=True)).to_be_focused()
+    page.keyboard.press("Tab")
+    home = menu.get_by_role("link", name=re.compile(r"^home$", re.I))
+    expect(home).to_be_focused()
+    expect(home).to_have_attribute("aria-current", "page")
+    expect(menu.get_by_role("link", name="Profile")).to_have_attribute("href", "/profile")
+
+    theme_toggle.click()
+    expect(page.locator("html")).to_have_attribute("data-theme", "dark")
+    expect(menu).to_have_css("background-color", "rgb(16, 16, 17)")
+    page.keyboard.press("Escape")
+    expect(menu).to_be_hidden()
+    expect(trigger).to_have_attribute("aria-expanded", "false")
+    expect(trigger).to_be_focused()
+    assert page.evaluate("window.scrollY") == scroll_before_open
+
+    page.goto(f"{app_url}/watchlist")
+    trigger.click()
+    library = menu.get_by_role("link", name="Library")
+    expect(library).to_have_attribute("aria-current", "page")
+    library.click()
+    expect(page).to_have_url(f"{app_url}/lista")
+    expect(menu).to_be_hidden()
+
+
+def test_landing_defaults_to_dark_and_honors_saved_light_theme(page: Page, app_url):
+    page.route(re.compile(r"^https://"), lambda route: route.abort())
+    page.emulate_media(color_scheme="light", reduced_motion="reduce")
+
+    page.goto(f"{app_url}/")
+    expect(page.locator("html")).to_have_attribute("data-theme", "dark")
+    expect(page.locator(".glass-gate")).to_have_css("background-color", "rgba(20, 25, 35, 0.4)")
+    expect(page.get_by_text("Private Archive", exact=True)).to_have_count(0)
+
+    page.evaluate("localStorage.setItem('kineto_theme', 'light')")
+    page.reload()
+    expect(page.locator("html")).to_have_attribute("data-theme", "light")
+    expect(page.locator(".glass-gate")).to_have_css("background-color", "rgb(252, 249, 255)")
+
+    page.evaluate("localStorage.removeItem('kineto_theme')")
+    page.reload()
+    expect(page.locator("html")).to_have_attribute("data-theme", "dark")
+
+
+def test_fullscreen_menu_fits_mobile_and_short_viewports(page: Page, app_url):
+    page.route(re.compile(r"^https://"), lambda route: route.abort())
+    page.emulate_media(reduced_motion="reduce")
+    page.set_viewport_size({"width": 320, "height": 640})
+    page.clock.install()
+    page.goto(f"{app_url}/")
+    trigger = page.get_by_role("button", name="MENU", exact=True)
+    expect(trigger).to_have_count(0)
+    page.goto(f"{app_url}/login")
+    trigger.click()
+
+    menu = page.get_by_role("dialog", name="Navigation menu")
+    theme_toggle = menu.get_by_role("button", name=re.compile(r"Switch to (light|dark) mode"))
+    expect(theme_toggle).to_be_in_viewport(ratio=1)
+    primary = menu.get_by_role("navigation", name="Primary")
+    expect(primary.get_by_role("link")).to_have_text(
+        ["Home", "Friends", "Library", "Discover", "Account"], ignore_case=True
+    )
+    assert primary.locator("a > svg").evaluate_all(
+        "icons => icons.map(icon => icon.dataset.icon)"
+    ) == ["space-station-moon-alt", "cat", "sunglasses", "space-shuttle", "alien-monster"]
+    account = primary.get_by_role("link", name="Account")
+    expect(account).to_have_attribute("href", "/login")
+    expect(account).to_have_attribute("aria-current", "page")
+    expect(account).to_be_in_viewport(ratio=1)
+    assert menu.bounding_box() == {"x": 0, "y": 0, "width": 320, "height": 640}
+
+    page.clock.run_for(1300)
+    expect(page.locator("#whats-new-overlay")).to_be_hidden()
+    menu.get_by_role("button", name="CLOSE", exact=True).click()
+    expect(menu).to_be_hidden()
+    trigger.click()
+    expect(menu).to_be_visible()
+
+    page.set_viewport_size({"width": 680, "height": 240})
+    account.focus()
+    expect(account).to_be_in_viewport(ratio=1)
+    assert menu.locator(".site-menu-scroll").evaluate("element => element.scrollTop") > 0
+    expect(theme_toggle).to_be_in_viewport(ratio=1)
+    menu.get_by_role("button", name="CLOSE", exact=True).click()
+    expect(trigger).to_be_focused()
+    trigger.click()
+    expect(primary.get_by_role("link", name="Home")).to_be_in_viewport(ratio=1)
+
+
+def test_offline_fallback_can_open_the_fullscreen_menu(browser, app_url):
+    with browser.new_context(service_workers="allow") as context:
+        context.route(re.compile(r"^https://"), lambda route: route.abort())
+        page = context.new_page()
+        page.goto(f"{app_url}/offline")
+        page.wait_for_function("navigator.serviceWorker.controller !== null")
+
+        context.set_offline(True)
+        page.goto(f"{app_url}/home")
+        expect(page.get_by_role("heading", name="Signal Interrupted")).to_be_visible()
+        page.get_by_role("button", name="MENU", exact=True).click()
+        menu = page.get_by_role("dialog", name="Navigation menu")
+        expect(menu).to_have_css("background-color", "rgb(16, 16, 17)")
+        expect(menu.get_by_role("link", name="Account")).to_be_visible()
+
+
 def test_signed_in_viewer_can_add_a_movie(signed_in_page, app_url):
     page = signed_in_page
     page.set_viewport_size({"width": 390, "height": 844})

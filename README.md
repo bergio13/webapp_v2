@@ -7,7 +7,7 @@ Live app: [https://lista-film-v2.onrender.com](https://lista-film-v2.onrender.co
 ## What It Does
 
 - Track watched titles with rating, date, genre, and cinema/rewatch flags
-- Monthly home view for current month watches
+- Home shows watches logged in the last 30 days
 - Aggregated views by directors, genres, years, and ratings
 - Personal and friend profile stats with charts
 - Optional AI recommendation workflow in Discover

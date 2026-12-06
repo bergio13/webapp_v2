@@ -1,7 +1,11 @@
+{% extends "base.html" %}
 {% from 'components/_sentiment_badge.html' import render_sentiment_badge %}
-{% extends "base.html" %} {% block title %}Home{% endblock %} {% block body_class %} home_page{% endblock %} {%block body
-%}{%block content %}
-
+{% block head %}
+{{ super() }}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/partials/_home.css', v=13) }}" />
+{% endblock %}
+{% block body_class %} home_page{% endblock %}
+{% block content %}
 <style>
   /* Soft Cool-Neutral Palette */
   :root {
@@ -85,14 +89,6 @@
     letter-spacing: 1px;
     text-transform: uppercase;
     min-width: 0;
-  }
-
-  .smart-hero-tag .tag-short {
-    display: none;
-  }
-
-  .smart-hero-tag .tag-full {
-    display: inline;
   }
 
   .hero-card-main-row {
@@ -402,7 +398,7 @@
     white-space: normal;
   }
 
-  /* ── VIEW 3: DUAL 2026 GOALS (52 FILMS + 12 CINEMA TRIPS) ── */
+  /* ── VIEW 3: DUAL ANNUAL GOALS (52 FILMS + 12 CINEMA TRIPS) ── */
   .goal-challenge-wrap {
     padding: 12px 16px;
     display: flex;
@@ -800,102 +796,6 @@
       border-radius: 12px;
     }
 
-    .smart-hero-header {
-      padding: 8px 10px !important;
-      flex-direction: column !important;
-      align-items: stretch !important;
-      gap: 6px !important;
-    }
-
-    .smart-hero-tag {
-      font-size: 1rem;
-      gap: 6px;
-      justify-content: center;
-      text-align: center;
-      width: 100%;
-    }
-
-    .smart-hero-tag .tag-full {
-      display: inline;
-    }
-
-    .smart-hero-tag .tag-short {
-      display: none;
-    }
-
-    .smart-hero-mode-pills {
-      display: flex !important;
-      width: 100% !important;
-      box-sizing: border-box !important;
-      justify-content: space-between !important;
-      gap: 4px !important;
-      padding: 3px !important;
-    }
-
-    .hero-pill-btn {
-      flex: 1 1 0 !important;
-      justify-content: center !important;
-      padding: 4px 6px !important;
-      font-size: 0.86rem !important;
-      gap: 5px !important;
-      text-align: center !important;
-    }
-
-    .watchlist-pick-card,
-    .radar-hero-card {
-      padding: 10px 12px;
-    }
-
-    .watchlist-pick-content,
-    .radar-hero-content {
-      flex-direction: column !important;
-      align-items: stretch !important;
-      gap: 10px !important;
-    }
-
-    .hero-card-main-row {
-      width: 100%;
-      gap: 10px;
-    }
-
-    .watchlist-pick-poster {
-      width: 46px !important;
-      border-radius: 6px;
-    }
-
-    .watchlist-pick-title {
-      font-size: 1.25rem !important;
-      line-height: 1.1;
-      white-space: normal !important;
-      display: -webkit-box !important;
-      -webkit-line-clamp: 1 !important;
-      -webkit-box-orient: vertical !important;
-    }
-
-    .watchlist-pick-meta {
-      font-size: 0.9rem !important;
-    }
-
-    .radar-overview-text {
-      font-size: 0.78rem !important;
-      line-height: 1.25 !important;
-      -webkit-line-clamp: 2 !important;
-      max-width: 100% !important;
-    }
-
-    .watchlist-pick-actions {
-      display: flex !important;
-      width: 100% !important;
-      gap: 8px !important;
-    }
-
-    .btn-hero-action {
-      flex: 1 1 0 !important;
-      justify-content: center !important;
-      font-size: 0.92rem !important;
-      padding: 5px 8px !important;
-    }
-
     .goal-challenge-wrap {
       padding: 10px 12px;
     }
@@ -923,16 +823,6 @@
       padding: 2px 6px !important;
     }
 
-    .table-container {
-      overflow-x: auto;
-      -webkit-overflow-scrolling: touch;
-      padding: 0;
-    }
-
-    .table-home {
-      width: max-content;
-      min-width: 760px;
-    }
   }
 
   @media (max-width: 600px) {
@@ -973,9 +863,6 @@
       font-size: 1.15rem !important;
     }
 
-    .table-home {
-      min-width: 700px;
-    }
 
     .legend-terminal {
       font-size: 1.05rem;
@@ -1009,7 +896,7 @@
     letter-spacing: 1px;
     opacity: 0.75;
   }
-  
+
   .carousel-item-link {
     text-decoration: none;
     display: flex;
@@ -1044,7 +931,7 @@
     color: var(--ocean-blue);
     text-shadow: 0 0 5px rgba(126,181,196,0.3);
   }
-  
+
   .carousel-item-link.upc-link img {
     border: 1px solid rgba(181,138,138,0.2);
   }
@@ -1056,7 +943,7 @@
     color: var(--ocean-coral);
     text-shadow: 0 0 5px rgba(181,138,138,0.3);
   }
-  
+
   .carousel-nav-btn {
     position: absolute;
     top: 40%;
@@ -1099,131 +986,63 @@
   }
 </style>
 
-<!-- JavaScript function for confirmation popup -->
-<script>
-  function confirmDeletion(movieName) {
-    return confirm(`Are you sure you want to remove "${movieName}"?`);
-  }
-
-  function handleDelete(btn) {
-    let movieId = btn.getAttribute('data-id');
-    const movieName = btn.getAttribute('data-movie');
-    const csrfToken = btn.getAttribute('data-csrf');
-    if (!isNaN(movieId)) movieId = parseInt(movieId, 10);
-    deleteMovie(btn, movieId, movieName, csrfToken);
-  }
-
-  async function deleteMovie(btn, movieId, movieName, csrfToken) {
-    if (!confirmDeletion(movieName)) return;
-    
-    const row = btn.closest('tr');
-    
-    try {
-      const response = await fetch('/remove_movie', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Accept': 'application/json',
-          'X-CSRFToken': csrfToken
-        },
-        body: JSON.stringify({ movie_id: movieId })
-      });
-      
-      if (response.ok) {
-        row.style.transition = 'opacity 0.4s ease, transform 0.4s ease';
-        row.style.opacity = '0';
-        row.style.transform = 'scale(0.95)';
-        setTimeout(() => row.remove(), 400);
-      } else {
-        alert('Failed to delete movie.');
-      }
-    } catch (e) {
-      console.error(e);
-      alert('Error deleting movie.');
-    }
-  }
-
-  let sortDirection = 1;
-  function sortTable(columnIndex, isNumeric = false) {
-    const table = document.getElementById("table-home");
-    const tbody = table.tBodies[0];
-    const rows = Array.from(tbody.querySelectorAll("tr"));
-    
-    // Ignore empty message row
-    if (rows.length === 0 || rows[0].cells.length <= 1) return; 
-    
-    sortDirection = sortDirection * -1;
-    
-    rows.sort((a, b) => {
-      const aText = a.cells[columnIndex].innerText.trim();
-      const bText = b.cells[columnIndex].innerText.trim();
-      
-      if (isNumeric) {
-        return (parseFloat(aText) - parseFloat(bText)) * sortDirection;
-      }
-      return aText.localeCompare(bText) * sortDirection;
-    });
-    
-    rows.forEach(row => tbody.appendChild(row));
-  }
-</script>
-
-<canvas class="canvas_home" id="canvas"></canvas>
-<script src="/static/js/script_home.js?v=6"></script>
-
+{% set hero_mode = hero_data.get('default_mode', 'watchlist') if hero_data else 'watchlist' %}
 <div class="list_list app-panel">
-  <div class="home-layout">
-    
-    <!-- MAIN COLUMN -->
-    <div class="main-column">
-
+  <section class="vapor-hero" aria-labelledby="home-headline">
+    <canvas id="hero-particles" aria-hidden="true"></canvas>
+    <div class="vapor-hero-copy">
+      <p class="cinema-fact-label">TODAY'S CINEMA FACT</p>
+      <h1 id="home-headline" class="cinema-fact-text">{{ daily_trivia.text }}</h1>
+      <a class="cinema-fact-source" href="{{ daily_trivia.url }}" target="_blank" rel="noopener noreferrer">Source: {{ daily_trivia.source }} <span aria-hidden="true">&#8599;</span></a>
+    </div>
       <!-- SMART CONTEXTUAL HERO DECK -->
-      <div class="home-smart-hero cyber-card glass-panel" id="smart-hero-deck" data-active-mode="{{ hero_data['default_mode'] if hero_data else 'watchlist' }}">
-        <div class="scanline-overlay" style="opacity: 0.08;"></div>
-        
+      <div class="home-smart-hero cyber-card glass-panel" id="smart-hero-deck" data-active-mode="{{ hero_mode }}">
+        <div class="retro-window-title" aria-hidden="true">
+          <span class="retro-window-glyphs">&#9472; &#9633; &#215;</span>
+        </div>
+
         <!-- HERO HEADER & MODE TABS -->
         <div class="smart-hero-header">
           <div class="smart-hero-tag" id="smart-hero-title-tag">
-            {% if hero_data and hero_data['default_mode'] == 'watchlist' %}
+            {% if hero_mode == 'watchlist' %}
               <i class="fa-solid fa-dice hero-icon-gold"></i>
-              <span class="tag-full">WEEKEND WATCH PICK</span>
-              <span class="tag-short">WATCH PICK</span>
-            {% elif hero_data and hero_data['default_mode'] == 'radar' %}
+              <span>WEEKEND WATCH PICK</span>
+            {% elif hero_mode == 'radar' %}
               <i class="fa-solid fa-satellite-dish hero-icon-cyan"></i>
-              <span class="tag-full">CINEMA RADAR</span>
-              <span class="tag-short">CINEMA RADAR</span>
+              <span>CINEMA RADAR</span>
             {% else %}
               <i class="fa-solid fa-bolt hero-icon-gold"></i>
-              <span class="tag-full">VIEWING PACE</span>
-              <span class="tag-short">2026 GOALS</span>
+              <span>VIEWING PACE</span>
             {% endif %}
           </div>
 
           <!-- Interactive Mode Switcher Pills -->
-          <div class="smart-hero-mode-pills" role="tablist" aria-label="Hero modes">
-            <button type="button" class="hero-pill-btn {% if hero_data and hero_data['default_mode'] == 'watchlist' %}active{% endif %}" onclick="switchHeroMode('watchlist')" title="Watchlist Roulette Pick">
-              <i class="fa-solid fa-dice"></i> <span>Pick</span>
+          <div class="smart-hero-mode-pills" role="group" aria-label="Hero modes">
+            <button type="button" class="hero-pill-btn {% if hero_mode == 'watchlist' %}active{% endif %}" data-hero-mode="watchlist" aria-pressed="{{ 'true' if hero_mode == 'watchlist' else 'false' }}" onclick="switchHeroMode('watchlist')" title="Watchlist Roulette Pick">
+              <i class="fa-solid fa-dice" aria-hidden="true"></i> <span>Pick</span>
             </button>
-            <button type="button" class="hero-pill-btn {% if hero_data and hero_data['default_mode'] == 'radar' %}active{% endif %}" onclick="switchHeroMode('radar')" title="Cinema Radar (Now in Theaters)">
-              <i class="fa-solid fa-satellite-dish"></i> <span>Radar</span>
+            <button type="button" class="hero-pill-btn {% if hero_mode == 'radar' %}active{% endif %}" data-hero-mode="radar" aria-pressed="{{ 'true' if hero_mode == 'radar' else 'false' }}" onclick="switchHeroMode('radar')" title="Cinema Radar (Now in Theaters)">
+              <i class="fa-solid fa-satellite-dish" aria-hidden="true"></i> <span>Radar</span>
             </button>
-            <button type="button" class="hero-pill-btn {% if hero_data and hero_data['default_mode'] == 'goal' %}active{% endif %}" onclick="switchHeroMode('goal')" title="2026 Log Challenge & Pace">
-              <i class="fa-solid fa-bolt"></i> <span>Goal</span>
+            <button type="button" class="hero-pill-btn {% if hero_mode == 'goal' %}active{% endif %}" data-hero-mode="goal" aria-pressed="{{ 'true' if hero_mode == 'goal' else 'false' }}" onclick="switchHeroMode('goal')" title="Annual viewing goals">
+              <i class="fa-solid fa-bolt" aria-hidden="true"></i> <span>Goal</span>
             </button>
           </div>
         </div>
 
         <!-- HERO BODY: 3 CONTEXTUAL VIEWS -->
         <div class="smart-hero-body">
-          
+
           <!-- VIEW 1: WATCHLIST ROULETTE (WEEKEND / PICK) -->
-          <div class="hero-view-panel {% if hero_data and hero_data['default_mode'] == 'watchlist' %}is-active{% endif %}" id="hero-view-watchlist">
+          <div class="hero-view-panel {% if hero_mode == 'watchlist' %}is-active{% endif %}" id="hero-view-watchlist">
             {% if hero_data and hero_data['watchlist_items'] and hero_data['watchlist_items']|length > 0 %}
               {% set pick = hero_data['watchlist_items'][0] %}
+              {% set pick_director = pick['director']|default('', true)|trim %}
+              {% set has_director = pick_director and pick_director|lower != 'unknown' %}
               <div class="watchlist-pick-card">
                 <div class="strip-card-backdrop" id="pick-backdrop" style="background-image: url('{{ pick['poster'] }}');"></div>
                 <div class="strip-card-tint"></div>
-                
+
                 <div class="watchlist-pick-content">
                   <div class="hero-card-main-row">
                     <a href="#" class="watchlist-pick-poster-wrap trigger-movie-drawer" id="pick-drawer-poster-link" data-movie-drawer="true" data-title="{{ pick['title'] }}" data-year="{{ pick['p_year'] }}" data-poster="{{ pick['poster'] }}" data-director="{{ pick['director'] }}" title="Open {{ pick['title'] }} details">
@@ -1234,25 +1053,25 @@
                     <div class="watchlist-pick-info">
                       <div class="watchlist-pick-eyebrow">
                         <span class="eyebrow-badge">RECOMMENDED FOR TONIGHT</span>
-                        <span class="eyebrow-count">{{ hero_data['watchlist_items']|length }} on list</span>
+                        <span class="eyebrow-count">{{ hero_data['watchlist_items']|length }} on watchlist</span>
                       </div>
-                      <h3 class="watchlist-pick-title" id="pick-title-text">{{ pick['title'].upper() }}</h3>
+                      <h3 class="watchlist-pick-title" id="pick-title-text">{{ pick['title'] }}</h3>
                       <p class="watchlist-pick-meta" id="pick-meta-text">
                         <span id="pick-year-val">{{ pick['p_year'] if pick['p_year'] else '—' }}</span>
-                        {% if pick['director'] %}
-                        <span class="meta-dot">·</span>
-                        <span id="pick-director-val">{{ pick['director'] }}</span>
-                        {% endif %}
+                        <span id="pick-director-val"{% if not has_director %} hidden{% endif %}>{% if has_director %}&middot; {{ pick_director }}{% endif %}</span>
                       </p>
+                      <p class="watchlist-pick-note">One from your watchlist. Make tonight a movie night.</p>
                     </div>
                   </div>
 
                   <div class="watchlist-pick-actions">
+                    {% if hero_data['watchlist_items']|length > 1 %}
                     <button type="button" class="btn-hero-action btn-shuffle" onclick="shuffleWatchlistPick()" title="Roll another random movie from your watchlist">
-                      <i class="fa-solid fa-shuffle"></i> <span>Shuffle</span>
+                      <i class="fa-solid fa-shuffle" aria-hidden="true"></i> <span>Shuffle</span>
                     </button>
+                    {% endif %}
                     <a href="#" class="btn-hero-action btn-details trigger-movie-drawer" id="pick-drawer-action-link" data-movie-drawer="true" data-title="{{ pick['title'] }}" data-year="{{ pick['p_year'] }}" data-poster="{{ pick['poster'] }}" data-director="{{ pick['director'] }}" title="Open details">
-                      <i class="fa-solid fa-circle-info"></i> <span>Details</span>
+                      <i class="fa-solid fa-circle-info" aria-hidden="true"></i> <span>Details</span>
                     </a>
                   </div>
                 </div>
@@ -1273,7 +1092,7 @@
           </div>
 
           <!-- VIEW 2: CINEMA RADAR (IN THEATERS NOW) -->
-          <div class="hero-view-panel {% if hero_data and hero_data['default_mode'] == 'radar' %}is-active{% endif %}" id="hero-view-radar">
+          <div class="hero-view-panel {% if hero_mode == 'radar' %}is-active{% endif %}" id="hero-view-radar">
             {% if hero_data and hero_data['radar_movies'] and hero_data['radar_movies']|length > 0 %}
               {% set first_radar = hero_data['radar_movies'][0] %}
               <div class="radar-hero-card">
@@ -1292,7 +1111,7 @@
                         <span class="eyebrow-badge badge-radar">NOW IN THEATERS</span>
                         <span class="eyebrow-count" id="radar-rating-val">★ {{ first_radar['rating'] }} TMDB · {{ first_radar['year'] }}</span>
                       </div>
-                      <h3 class="watchlist-pick-title" id="radar-title-text">{{ first_radar['title'].upper() }}</h3>
+                      <h3 class="watchlist-pick-title" id="radar-title-text">{{ first_radar['title'] }}</h3>
                       <p class="radar-overview-text" id="radar-overview-val">
                         {{ first_radar['overview'] if first_radar['overview'] else 'Playing now in cinemas nationwide.' }}
                       </p>
@@ -1300,11 +1119,13 @@
                   </div>
 
                   <div class="watchlist-pick-actions">
+                    {% if hero_data['radar_movies']|length > 1 %}
                     <button type="button" class="btn-hero-action btn-shuffle" onclick="nextRadarMovie()" title="Cycle to next movie in theaters">
-                      <i class="fa-solid fa-forward-step"></i> <span>Next</span>
+                      <i class="fa-solid fa-forward-step" aria-hidden="true"></i> <span>Next</span>
                     </button>
+                    {% endif %}
                     <a href="#" class="btn-hero-action btn-details trigger-movie-drawer" id="radar-drawer-action-link" data-movie-drawer="true" data-title="{{ first_radar['title'] }}" data-year="{{ first_radar['year'] }}" data-poster="{{ first_radar['poster'] }}" data-tmdb-id="{{ first_radar['id'] }}" title="Watch trailer and view details">
-                      <i class="fa-solid fa-play"></i> <span>Trailer & Info</span>
+                      <i class="fa-solid fa-play" aria-hidden="true"></i> <span>Trailer & Info</span>
                     </a>
                   </div>
                 </div>
@@ -1314,16 +1135,16 @@
                 <div class="hero-empty-icon"><i class="fa-solid fa-satellite-dish"></i></div>
                 <div class="hero-empty-text">
                   <h4>CINEMA RADAR STANDBY</h4>
-                  <p>Connecting to TMDB theatrical frequency to pull active releases...</p>
+                  <p>No films are available right now.</p>
                 </div>
               </div>
             {% endif %}
           </div>
 
-          <!-- VIEW 3: 2026 DUAL GOALS (52 FILMS + 12 THEATER TRIPS) -->
-          <div class="hero-view-panel {% if hero_data and hero_data['default_mode'] == 'goal' %}is-active{% endif %}" id="hero-view-goal">
+          <!-- VIEW 3: ANNUAL GOALS (52 FILMS + 12 THEATER TRIPS) -->
+          <div class="hero-view-panel {% if hero_mode == 'goal' %}is-active{% endif %}" id="hero-view-goal">
             <div class="goal-challenge-wrap">
-              
+
               <div class="goal-dual-grid">
                 <!-- Goal 1: 52 Films (1 Movie / Week) -->
                 <div class="goal-card-item">
@@ -1377,6 +1198,16 @@
         </div>
       </div>
 
+  </section>
+  <div class="home-layout">
+    <div class="main-column">
+      <header class="movie-log-heading">
+        <div>
+          <p class="vapor-eyebrow">LAST 30 DAYS</p>
+          <h2>Your movie log</h2>
+        </div>
+        <a href="/add_movie" class="home-add-film" id="home-add-movie-btn"><i class="fa-solid fa-plus" aria-hidden="true"></i> Add film</a>
+      </header>
       <!-- STATS & ACTION ROW -->
       <div class="stats-row">
         <div class="stat-box glass-panel">
@@ -1391,13 +1222,16 @@
           <p class="stat-value"><i class="fa-solid fa-ticket stat-icon" style="color: var(--ocean-coral);"></i>{{ cinema }}</p>
           <p class="stat-label">Cinema Trips</p>
         </div>
-        <a href="/add_movie" class="stat-box stat-box-action glass-panel" title="Add new movie or show" id="home-add-movie-btn">
-          <p class="stat-value stat-action-value"><i class="fa-solid fa-plus stat-icon"></i></p>
-          <p class="stat-label stat-action-label">Add Entry</p>
-        </a>
       </div>
 
       <div class="table-container app-table-shell glass-panel panel-smoke-heavy">
+        {% if movies %}
+        <div class="movie-log-sortbar" role="group" aria-label="Sort movie log">
+          <span>Sort by</span>
+          <button type="button" onclick="sortTable(1)" aria-label="Sort movie log by title">Title <span aria-hidden="true">&#8597;</span></button>
+          <button type="button" onclick="sortTable(5, true)" aria-label="Sort movie log by rating">Rating <span aria-hidden="true">&#8597;</span></button>
+        </div>
+        {% endif %}
         <table class="table-home" id="table-home">
       <thead>
         <tr style="text-align: left">
@@ -1407,21 +1241,23 @@
           <th style="padding: 10px; cursor: pointer; color: gold;" onclick="sortTable(3, true)">YEAR ↕</th>
           <th style="padding: 10px; cursor: pointer; color: gold;" onclick="sortTable(4)">DIRECTOR ↕</th>
           <th style="padding: 10px; cursor: pointer; color: gold;" onclick="sortTable(5, true)">RATING ↕</th>
-          <th style="width: 7%; padding: 10px"></th>
-          <th style="width: 5%; padding: 10px"></th>
+          <th class="movie-actions-heading"><span class="sr-only">Actions</span></th>
         </tr>
       </thead>
       <tbody>
         {% if movies == [] %}
         <tr>
-          <td colspan="6" style="text-align: center; padding: 10px">
-            <h2>No movies watched this month</h2>
+          <td colspan="7" class="movie-log-empty">
+            <span class="empty-orbit" aria-hidden="true">&#10035;</span>
+            <h3>No recent watches yet.</h3>
+            <p>Your watches from the last 30 days appear here.</p>
+            <a href="/add_movie">Log a film <span aria-hidden="true">&#8599;</span></a>
           </td>
         </tr>
         {% endif %} {% for movie in movies%}
         <tr style="color: white">
           <td style="padding: 10px">
-            <a href="#" class="trigger-movie-drawer" data-movie-drawer="true" data-title="{{ movie['movie'] }}" data-year="{{ movie['p_year'] }}" data-poster="{{ movie['poster'] }}" data-director="{{ movie['director'] }}" data-tv="{{ movie['tv_show'] }}" title="Open {{ movie['movie'] }} details" style="display: block; line-height: 0;">
+            <a href="#" class="trigger-movie-drawer" data-movie-drawer="true" data-title="{{ movie['source_title'] }}" data-year="{{ movie['p_year'] }}" data-poster="{{ movie['poster'] }}" data-director="{{ movie['director'] }}" data-tv="{{ movie['tv_show'] }}" data-season="{{ movie['season'] if movie['season'] else '' }}" data-tmdb-id="{{ movie['tmdb_id'] if movie['tmdb_id'] else '' }}" title="Open {{ movie['movie'] }} details" style="display: block; line-height: 0;">
               <img
                 class="table-poster1"
                 src="{{movie['poster']}}"
@@ -1438,38 +1274,43 @@
               href="#"
               class="trigger-movie-drawer"
               data-movie-drawer="true"
-              data-title="{{ movie['movie'] }}"
+              data-title="{{ movie['source_title'] }}"
               data-year="{{ movie['p_year'] }}"
               data-poster="{{ movie['poster'] }}"
               data-director="{{ movie['director'] }}"
               data-tv="{{ movie['tv_show'] }}"
+              data-season="{{ movie['season'] if movie['season'] else '' }}"
+              data-tmdb-id="{{ movie['tmdb_id'] if movie['tmdb_id'] else '' }}"
               style="color: white; text-decoration: none;"
               title="Open {{ movie['movie'] }} details"
             >
-              {{movie['movie'].upper()}}
+              {{movie['movie']}}
             </a>
+            <p class="movie-log-meta">{{ movie['p_year'] }}{% if movie['director'] and movie['director'] != 'Unknown' %} &middot; {{ movie['director'] }}{% endif %}</p>
           </td>
 
           <td style="padding: 10px">
             {% if movie['cinema'] | int == 1 %}
-            <i class="fa-solid fa-film" style="font-size: 16px"></i>
+            <i class="fa-solid fa-film" role="img" aria-label="Watched in cinema" title="Watched in cinema" style="font-size: 16px"></i>
             {% endif %} {% if movie['rewatch'] | int == 1 %}
-            <i class="fa-solid fa-repeat" style="font-size: 16px"></i>
+            <i class="fa-solid fa-repeat" role="img" aria-label="Rewatch" title="Rewatch" style="font-size: 16px"></i>
             {% endif %}
           </td>
 
           <td style="padding: 10px">{{movie['p_year']}}</td>
-          <td style="padding: 10px">{{movie['director'].upper()}}</td>
-          <td style="padding: 10px; text-align: center">
+          <td style="padding: 10px">{{movie['director']}}</td>
+          <td style="padding: 10px; text-align: center" data-sort-value="{{ movie['rating'] }}">
             {{ render_sentiment_badge(movie['rating'], compact=True) }}
           </td>
-          <td style="padding: 10px">
+          <td class="movie-actions-cell">
+            <button type="button" class="movie-actions-trigger" popovertarget="movie-actions-{{ movie['id'] }}" aria-controls="movie-actions-{{ movie['id'] }}" aria-expanded="false" aria-label="Actions for {{ movie['movie'] }}">&#8943;</button>
+            <div id="movie-actions-{{ movie['id'] }}" class="movie-actions-popover" popover="auto" role="group" aria-label="Actions for {{ movie['movie'] }}">
             <form action="/edit_movie" method="GET" style="margin: 0">
               <button type="submit" class="table-edit app-table-action-edit">
                 Edit
               </button>
               <input type="hidden" name="movie_id" value="{{movie['id']}}" />
-              <input type="hidden" name="movie" value="{{movie['movie']}}" />
+              <input type="hidden" name="movie" value="{{ movie['source_title'] }}" />
               <input type="hidden" name="year" value="{{movie['p_year']}}" />
               <input
                 type="hidden"
@@ -1479,15 +1320,14 @@
               <input type="hidden" name="rating" value="{{movie['rating']}}" />
               <input type="hidden" name="tv" value="{{movie['tv_show']}}" />
             </form>
-          </td>
-          <td style="padding: 10px">
-            <button type="button" class="table-button app-table-action-danger" 
-                    data-id="{{ movie['id'] }}" 
-                    data-movie="{{ movie['movie'] }}" 
+            <button type="button" class="movie-action-remove"
+                    data-id="{{ movie['id'] }}"
+                    data-movie="{{ movie['movie'] }}"
                     data-csrf="{{ csrf_token() }}"
                     onclick="handleDelete(this)">
-              X
+              Remove
             </button>
+            </div>
           </td>
         </tr>
         {% endfor %}
@@ -1499,95 +1339,33 @@
       <i class="fa-solid fa-repeat"></i> Rewatch
     </p>
   </div>
-  </div> <!-- end main column -->  <!-- SIDEBAR COLUMN -->
-  <div class="sidebar-column" style="display:flex;flex-direction:column;gap:15px;box-sizing:border-box;min-width:0;">
-    
-    <!-- NOW IN CINEMAS -->
-    <div id="card-cinemas" class="carousel-card-wrap cyber-card glass-panel panel-smoke-heavy" style="display:flex;flex-direction:column;align-items:center;padding:0.8rem;gap:4px;width:100%;box-sizing:border-box;">
-      
-      <!-- Desktop Header -->
-      <h3 class="carousel-header-title" style="font-family:'VT323',monospace;color:var(--ocean-blue);margin:0;border-bottom:1px dashed rgba(126,181,196,0.3);padding-bottom:6px;font-size:1.1rem;opacity:0.85;width:100%;text-align:center;flex-shrink:0;">// NOW IN CINEMAS</h3>
-
-      <!-- Mobile Internal Segmented Control (Zero Separation) -->
-      <div class="mobile-internal-segmented">
-        <button type="button" class="mobile-seg-btn active" id="seg-btn-cinemas" onclick="switchMobileTab('cinemas')">
-          IN CINEMAS
-        </button>
-        <button type="button" class="mobile-seg-btn" id="seg-btn-upcoming" onclick="switchMobileTab('upcoming')">
-          COMING SOON
-        </button>
-      </div>
-
-      <!-- Poster carousel (takes most space) -->
-      <div style="position:relative;width:100%;display:flex;flex-direction:column;align-items:center;">
-        <div id="kin-poster-wrap" style="position:relative;width:100%;height:320px;overflow:hidden;border-radius:6px;">
-
-          <button id="kin-prev" class="carousel-nav-btn" style="left:8px;">&lt;</button>
-          <button id="kin-next" class="carousel-nav-btn" style="right:8px;">&gt;</button>
-
-          <div id="kin-slide-a" style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding-top:4px;gap:6px;transition:opacity 0.8s cubic-bezier(0.4,0,0.2,1),transform 0.8s cubic-bezier(0.4,0,0.2,1);opacity:0;transform:translateY(14px);pointer-events:none;">
-            <a id="kin-link-a" href="#" class="carousel-item-link" data-movie-drawer="true">
-              <img id="kin-img-a" src="" alt="" />
-              <p id="kin-title-a"></p>
-            </a>
-          </div>
-
-          <div id="kin-slide-b" style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding-top:4px;gap:6px;transition:opacity 0.8s cubic-bezier(0.4,0,0.2,1),transform 0.8s cubic-bezier(0.4,0,0.2,1);opacity:0;transform:translateY(14px);pointer-events:none;">
-            <a id="kin-link-b" href="#" class="carousel-item-link" data-movie-drawer="true">
-              <img id="kin-img-b" src="" alt="" />
-              <p id="kin-title-b"></p>
-            </a>
-          </div>
-
+  </div> <!-- end main column -->
+  <section class="home-releases" aria-labelledby="releases-heading" data-authenticated="{{ 'true' if current_user.is_authenticated else 'false' }}">
+    <header class="releases-header">
+      <div>
+        <h2 id="releases-heading">On the big screen</h2>
+        {% if current_user.is_authenticated %}
+        <div class="release-tabs" role="tablist" aria-label="Cinema releases">
+          <button type="button" id="release-tab-cinemas" role="tab" aria-selected="true" aria-controls="release-panel" data-feed="cinemas">In cinemas</button>
+          <button type="button" id="release-tab-upcoming" role="tab" aria-selected="false" aria-controls="release-panel" tabindex="-1" data-feed="upcoming">Coming soon</button>
         </div>
-        <div id="kin-dots" style="display:flex;justify-content:center;gap:4px;margin-top:4px;flex-shrink:0;"></div>
+        {% endif %}
       </div>
-
-      <!-- Kin canvas (compact strip at bottom) -->
-      <canvas id="kin-canvas" width="240" height="70" style="image-rendering:pixelated;image-rendering:crisp-edges;width:240px;height:70px;flex-shrink:0;max-width:100%;"></canvas>
+      <canvas id="kin-canvas" width="96" height="70" aria-hidden="true"></canvas>
+    </header>
+    <div class="releases-toolbar">
+      <p class="release-status" role="status" aria-live="polite"></p>
+      <button type="button" id="release-expand" aria-expanded="false" aria-controls="release-grid" hidden>See all <span aria-hidden="true">&#8594;</span></button>
     </div>
-
-    <!-- COMING SOON -->
-    <div id="card-upcoming" class="carousel-card-wrap mobile-tab-hidden cyber-card glass-panel panel-smoke-heavy" style="display:flex;flex-direction:column;align-items:center;padding:0.8rem;gap:4px;width:100%;box-sizing:border-box;">
-      
-      <!-- Desktop Header -->
-      <h3 class="carousel-header-title" style="font-family:'VT323',monospace;color:var(--ocean-coral);margin:0;border-bottom:1px dashed rgba(181,138,138,0.3);padding-bottom:6px;font-size:1.1rem;opacity:0.85;width:100%;text-align:center;flex-shrink:0;">// COMING SOON</h3>
-
-      <!-- Mobile Internal Segmented Control (Zero Separation) -->
-      <div class="mobile-internal-segmented">
-        <button type="button" class="mobile-seg-btn" id="seg-btn-cinemas" onclick="switchMobileTab('cinemas')">
-          IN CINEMAS
-        </button>
-        <button type="button" class="mobile-seg-btn active" id="seg-btn-upcoming" onclick="switchMobileTab('upcoming')">
-          COMING SOON
-        </button>
-      </div>
-
-      <div style="position:relative;width:100%;display:flex;flex-direction:column;align-items:center;">
-        <div id="upc-poster-wrap" style="position:relative;width:100%;height:320px;overflow:hidden;border-radius:6px;">
-
-          <button id="upc-prev" class="carousel-nav-btn upc-btn" style="left:8px;">&lt;</button>
-          <button id="upc-next" class="carousel-nav-btn upc-btn" style="right:8px;">&gt;</button>
-
-          <div id="upc-slide-a" style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding-top:4px;gap:6px;transition:opacity 0.8s cubic-bezier(0.4,0,0.2,1),transform 0.8s cubic-bezier(0.4,0,0.2,1);opacity:0;transform:translateY(14px);pointer-events:none;">
-            <a id="upc-link-a" href="#" class="carousel-item-link upc-link" data-movie-drawer="true">
-              <img id="upc-img-a" src="" alt="" />
-              <p id="upc-title-a"></p>
-            </a>
-          </div>
-
-          <div id="upc-slide-b" style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding-top:4px;gap:6px;transition:opacity 0.8s cubic-bezier(0.4,0,0.2,1),transform 0.8s cubic-bezier(0.4,0,0.2,1);opacity:0;transform:translateY(14px);pointer-events:none;">
-            <a id="upc-link-b" href="#" class="carousel-item-link upc-link" data-movie-drawer="true">
-              <img id="upc-img-b" src="" alt="" />
-              <p id="upc-title-b"></p>
-            </a>
-          </div>
-
-        </div>
-        <div id="upc-dots" style="display:flex;justify-content:center;gap:4px;margin-top:4px;flex-shrink:0;"></div>
-      </div>
+    <div id="release-panel" role="tabpanel" aria-labelledby="release-tab-cinemas">
+      {% if current_user.is_authenticated %}
+      <div id="release-grid" class="release-grid" aria-busy="true"></div>
+      <noscript><p>Enable JavaScript to browse cinema releases.</p></noscript>
+      {% else %}
+      <p class="release-message"><a href="/login">Sign in to browse cinema releases &#8599;</a></p>
+      {% endif %}
     </div>
-  </div>
+  </section>
   </div><!-- end home-layout -->
 </div>
 
@@ -1614,15 +1392,15 @@
 
   function shuffleWatchlistPick() {
     if (!watchlistPool || watchlistPool.length <= 1) return;
-    
+
     let nextIdx;
     do {
       nextIdx = Math.floor(Math.random() * watchlistPool.length);
     } while (nextIdx === currentPickIdx && watchlistPool.length > 1);
-    
+
     currentPickIdx = nextIdx;
     const item = watchlistPool[currentPickIdx];
-    
+
     const titleEl = document.getElementById('pick-title-text');
     const yearEl = document.getElementById('pick-year-val');
     const directorEl = document.getElementById('pick-director-val');
@@ -1631,21 +1409,28 @@
     const glowEl = document.getElementById('pick-poster-glow');
     const drawerPosterLink = document.getElementById('pick-drawer-poster-link');
     const drawerActionLink = document.getElementById('pick-drawer-action-link');
-    
+
     const card = document.querySelector('.watchlist-pick-content');
     if (card) {
       card.style.opacity = '0.35';
       card.style.transform = 'scale(0.98)';
     }
-    
+
     setTimeout(() => {
-      if (titleEl) titleEl.textContent = (item.title || '').toUpperCase();
+      if (titleEl) titleEl.textContent = item.title || '';
       if (yearEl) yearEl.textContent = item.p_year || '—';
-      if (directorEl) directorEl.textContent = item.director || '';
-      if (imgEl && item.poster) imgEl.src = item.poster;
+      if (directorEl) {
+        const director = String(item.director ?? '').trim();
+        directorEl.hidden = !director || director.toLowerCase() === 'unknown';
+        directorEl.textContent = directorEl.hidden ? '' : `\u00b7 ${director}`;
+      }
+      if (imgEl) {
+        imgEl.alt = item.title || '';
+        imgEl.src = item.poster || 'https://placehold.co/500x750/0f172a/7eb5c4?text=No+Poster';
+      }
       if (backdropEl && item.poster) backdropEl.style.backgroundImage = `url('${item.poster}')`;
       if (glowEl && item.poster) glowEl.style.backgroundImage = `url('${item.poster}')`;
-      
+
       [drawerPosterLink, drawerActionLink].forEach(link => {
         if (link) {
           link.setAttribute('data-title', item.title || '');
@@ -1654,7 +1439,8 @@
           link.setAttribute('data-director', item.director || '');
         }
       });
-      
+
+      if (drawerPosterLink) drawerPosterLink.title = `Open ${item.title || 'movie'} details`;
       if (card) {
         card.style.transition = 'opacity 0.25s ease, transform 0.25s ease';
         card.style.opacity = '1';
@@ -1677,10 +1463,10 @@
 
   function nextRadarMovie() {
     if (!radarPool || radarPool.length <= 1) return;
-    
+
     currentRadarIdx = (currentRadarIdx + 1) % radarPool.length;
     const item = radarPool[currentRadarIdx];
-    
+
     const titleEl = document.getElementById('radar-title-text');
     const ratingEl = document.getElementById('radar-rating-val');
     const overviewEl = document.getElementById('radar-overview-val');
@@ -1689,21 +1475,24 @@
     const glowEl = document.getElementById('radar-poster-glow');
     const drawerPosterLink = document.getElementById('radar-drawer-poster-link');
     const drawerActionLink = document.getElementById('radar-drawer-action-link');
-    
+
     const card = document.querySelector('.radar-hero-content');
     if (card) {
       card.style.opacity = '0.35';
       card.style.transform = 'scale(0.98)';
     }
-    
+
     setTimeout(() => {
-      if (titleEl) titleEl.textContent = (item.title || '').toUpperCase();
+      if (titleEl) titleEl.textContent = item.title || '';
       if (ratingEl) ratingEl.textContent = `★ ${item.rating || 0} TMDB SCORE · ${item.year || ''}`;
       if (overviewEl) overviewEl.textContent = item.overview || 'Playing now in cinemas nationwide.';
-      if (imgEl && item.poster) imgEl.src = item.poster;
+      if (imgEl) {
+        imgEl.alt = item.title || '';
+        imgEl.src = item.poster || 'https://placehold.co/500x750/0f172a/7eb5c4?text=No+Poster';
+      }
       if (backdropEl && (item.backdrop || item.poster)) backdropEl.style.backgroundImage = `url('${item.backdrop || item.poster}')`;
       if (glowEl && item.poster) glowEl.style.backgroundImage = `url('${item.poster}')`;
-      
+
       [drawerPosterLink, drawerActionLink].forEach(link => {
         if (link) {
           link.setAttribute('data-title', item.title || '');
@@ -1712,7 +1501,8 @@
           link.setAttribute('data-tmdb-id', item.id || '');
         }
       });
-      
+
+      if (drawerPosterLink) drawerPosterLink.title = `Open ${item.title || 'movie'} details`;
       if (card) {
         card.style.transition = 'opacity 0.25s ease, transform 0.25s ease';
         card.style.opacity = '1';
@@ -1724,45 +1514,35 @@
   function switchHeroMode(mode) {
     const deck = document.getElementById('smart-hero-deck');
     if (!deck) return;
-    
+
     // Update active pill button
-    document.querySelectorAll('.hero-pill-btn').forEach(btn => btn.classList.remove('active'));
-    const clickedBtn = Array.from(document.querySelectorAll('.hero-pill-btn')).find(b => b.getAttribute('onclick')?.includes(mode));
-    if (clickedBtn) clickedBtn.classList.add('active');
-    
+    document.querySelectorAll('.hero-pill-btn').forEach(button => {
+      const active = button.dataset.heroMode === mode;
+      button.classList.toggle('active', active);
+      button.setAttribute('aria-pressed', String(active));
+    });
+
     // Update title tag text & icon
     const tagEl = document.getElementById('smart-hero-title-tag');
     if (tagEl) {
       if (mode === 'watchlist') {
-        tagEl.innerHTML = '<i class="fa-solid fa-dice hero-icon-gold"></i><span class="tag-full">WEEKEND WATCH PICK</span><span class="tag-short">WATCH PICK</span>';
+        tagEl.innerHTML = '<i class="fa-solid fa-dice hero-icon-gold"></i><span>WEEKEND WATCH PICK</span>';
       } else if (mode === 'radar') {
-        tagEl.innerHTML = '<i class="fa-solid fa-satellite-dish hero-icon-cyan"></i><span class="tag-full">CINEMA RADAR</span><span class="tag-short">CINEMA RADAR</span>';
+        tagEl.innerHTML = '<i class="fa-solid fa-satellite-dish hero-icon-cyan"></i><span>CINEMA RADAR</span>';
       } else if (mode === 'goal') {
-        tagEl.innerHTML = '<i class="fa-solid fa-bolt hero-icon-gold"></i><span class="tag-full">VIEWING PACE</span><span class="tag-short">2026 GOALS</span>';
+        tagEl.innerHTML = '<i class="fa-solid fa-bolt hero-icon-gold"></i><span>VIEWING PACE</span>';
       }
     }
-    
+
     // Switch panels with smooth transition
     document.querySelectorAll('.hero-view-panel').forEach(p => p.classList.remove('is-active'));
     const targetPanel = document.getElementById(`hero-view-${mode}`);
     if (targetPanel) targetPanel.classList.add('is-active');
   }
 
-  function switchMobileTab(target) {
-    const cardCinemas = document.getElementById('card-cinemas');
-    const cardUpcoming = document.getElementById('card-upcoming');
-
-    if (!cardCinemas || !cardUpcoming) return;
-
-    if (target === 'cinemas') {
-      cardCinemas.classList.remove('mobile-tab-hidden');
-      cardUpcoming.classList.add('mobile-tab-hidden');
-    } else {
-      cardUpcoming.classList.remove('mobile-tab-hidden');
-      cardCinemas.classList.add('mobile-tab-hidden');
-    }
-  }
 </script>
-<script src="/static/js/kin_mascot.js?v=9"></script>
-<script src="/static/js/upcoming_carousel.js?v=9"></script>
-{% endblock %} {% endblock %}
+<script src="/static/js/home_actions.js?v=4"></script>
+<script src="/static/js/home_releases.js?v=1"></script>
+<script src="/static/js/script_home.js?v=11"></script>
+<script src="/static/js/kin_mascot.js?v=12"></script>
+{% endblock %}

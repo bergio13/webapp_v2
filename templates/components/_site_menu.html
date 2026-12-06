@@ -1,0 +1,55 @@
+{% from 'components/_nav_icon.html' import nav_icon %}
+
+{% macro wordmark() -%}
+  <a class="site-wordmark" href="{{ url_for('main.animation') }}" aria-label="Kineto landing page">KINETO<span aria-hidden="true">*</span></a>
+{%- endmacro %}
+
+{% set signed_in = current_user.is_authenticated %}
+<header class="site-header">
+  <div class="site-nav-bar">
+    {{ wordmark() }}
+    <button type="button" class="site-menu-button" id="site-menu-open" disabled
+            aria-haspopup="dialog" aria-controls="site-menu" aria-expanded="false">
+      MENU <span aria-hidden="true">[ = ]</span>
+    </button>
+  </div>
+</header>
+
+<dialog class="site-menu" id="site-menu" aria-label="Navigation menu">
+  <div class="site-nav-bar">
+    {{ wordmark() }}
+    <div class="site-menu-actions">
+      <button type="button" id="theme-toggle" class="theme-toggle" aria-label="Switch to dark mode" aria-pressed="false" title="Switch to dark mode" hidden>
+        <span class="theme-icon-moon">{{ nav_icon('moon') }}</span>
+        <span class="theme-icon-sun">{{ nav_icon('sun') }}</span>
+        Theme
+      </button>
+      <button type="button" class="site-menu-button" id="site-menu-close" autofocus>
+        CLOSE <span aria-hidden="true">[ × ]</span>
+      </button>
+    </div>
+  </div>
+  <div class="site-menu-scroll">
+    <div class="site-menu-content">
+      <nav aria-label="Primary">
+        <ul class="site-menu-links">
+          {% for href, label, icon, active in [
+            ('/home', 'Home', 'home', is_home_nav),
+            ('/friends', 'Friends', 'friends', is_friends_nav),
+            ('/lista', 'Library', 'library', is_list_nav),
+            ('/discover', 'Discover', 'discover', is_discover_nav),
+            ('/profile' if signed_in else '/login', 'Profile' if signed_in else 'Account', 'profile', is_profile_nav)
+          ] %}
+            <li>
+              <a href="{{ href }}"{% if active %} aria-current="page"{% endif %}>
+                {{ nav_icon(icon) }}
+                <span>{{ label }}</span>
+              </a>
+            </li>
+          {% endfor %}
+        </ul>
+      </nav>
+    </div>
+  </div>
+</dialog>
+<script defer src="{{ url_for('static', filename='js/site_menu.js', v=1) }}"></script>

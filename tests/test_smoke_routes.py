@@ -4,6 +4,11 @@ from services import discover_service
 def test_home_route_for_anonymous_user_returns_ok(client):
     response = client.get("/home")
     assert response.status_code == 200
+    html = response.get_data(as_text=True)
+    assert "TODAY'S CINEMA FACT" in html
+    assert "RECOMMENDATION.EXE" not in html
+    assert "Your movie log" in html
+    assert "Sign in to browse cinema releases" in html
 
 
 def test_login_route_returns_ok(client):

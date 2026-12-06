@@ -89,9 +89,9 @@ test("returns network navigation without caching the page", async () => {
 
 test("removes old Kineto caches and preserves unrelated caches", async () => {
   const worker = loadWorker({
-    names: ["kineto-runtime-v1.0.0", "kineto-static-v1.0.1", "other-app"]
+    names: ["kineto-runtime-v1.0.0", "kineto-static-v1.0.2", "kineto-static-v1.0.3", "other-app"]
   });
   await worker.dispatch("activate");
 
-  assert.deepEqual(worker.deletedCaches, ["kineto-runtime-v1.0.0"]);
+  assert.deepEqual(worker.deletedCaches, ["kineto-runtime-v1.0.0", "kineto-static-v1.0.2"]);
 });
