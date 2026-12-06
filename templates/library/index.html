@@ -18,41 +18,49 @@
 
 <!-- Main Content -->
 <div class="list_list app-panel app-panel-mobile" style="display: none">
-  <!-- UNIFIED CYBER DECK PANEL -->
-  <div class="cyber-deck-panel">
-    <!-- Library navigation and entry count -->
-    <div class="cyber-deck-header-row">
-      <div class="cyber-deck-title-group">
-        <h1 class="cyber-deck-heading">
-          {% if is_friend_library %}
-          <a href="{{ url_for('main.lista_user', username=friend_username) }}" class="cyber-deck-tab active">WATCHED</a>
-          <a href="{{ url_for('profile.profile_friend', username=friend_username) }}" class="cyber-deck-tab">PROFILE</a>
-          <a href="{{ url_for('social.compare_taste', username=friend_username) }}" class="cyber-deck-tab">COMPARE</a>
-          {% else %}
-          <a href="{{ url_for('main.lista') }}" class="cyber-deck-tab active">WATCHED</a>
-          <a href="{{ url_for('watchlist.personal_watchlist') }}" class="cyber-deck-tab">WATCHLIST</a>
-          {% endif %}
-        </h1>
-      </div>
+  <div class="library-tools">
+    <div class="library-toolbar">
+      <nav class="cyber-deck-heading" aria-label="{% if is_friend_library %}{{ friend_username }}'s library{% else %}Your library{% endif %}">
+        <span class="library-watched-tab">
+          <a href="{{ url_for('main.lista_user', username=friend_username) if is_friend_library else url_for('main.lista') }}"
+             class="cyber-deck-tab active" aria-current="page">WATCHED</a>
+          <span class="library-entry-count" id="total-entries-badge">({{ total_count }})</span>
+        </span>
+        {% if is_friend_library %}
+        <a href="{{ url_for('profile.profile_friend', username=friend_username) }}" class="cyber-deck-tab">PROFILE</a>
+        <a href="{{ url_for('social.compare_taste', username=friend_username) }}" class="cyber-deck-tab">COMPARE</a>
+        {% else %}
+        <a href="{{ url_for('watchlist.personal_watchlist') }}" class="cyber-deck-tab">WATCHLIST</a>
+        {% endif %}
+      </nav>
 
-      <div class="cyber-deck-meta-badge">
-        <span class="meta-bracket">╔═</span>
-        <span class="meta-dbname">{{ friend_username|upper if is_friend_library else 'WATCHED' }}_LIST.db</span>
-        <span class="meta-sep">::</span>
-        <span class="meta-count" id="total-entries-badge">{{ total_count }} ENTRIES</span>
-        <span class="meta-bracket">═╝</span>
+      <div class="library-toolbar-controls">
+        <label class="filter-search-box">
+          <span class="filter-search-icon" aria-hidden="true"><i class="fa-solid fa-magnifying-glass"></i></span>
+          <input type="search" id="movie-search-input" class="filter-search-input"
+                 aria-label="Search title, director, or year" placeholder="Search title, director, or year" autocomplete="off">
+        </label>
+
+        <button type="button" class="filter-toggle-btn" id="filter-toggle-btn" onclick="toggleFilterDrawer()"
+                aria-controls="filter-drawer" aria-expanded="false">
+          <i class="fa-solid fa-sliders" aria-hidden="true"></i>
+          <span class="library-filter-glyph" aria-hidden="true"></span>
+          <span class="library-compact-label">Filters</span>
+          <span class="filter-badge-count" id="filter-count-badge" style="display: none;">0</span>
+        </button>
+
+        {% if can_remove %}
+        <a href="{{ url_for('movies.add_movie') }}" class="btn-add-cyber" title="Add New Entry">
+          <span class="library-add-bracket" aria-hidden="true">[</span><span>+ ADD</span><span class="library-add-bracket" aria-hidden="true">]</span>
+        </a>
+        {% endif %}
       </div>
     </div>
 
-    <!-- Bottom Row: Search & Controls -->
-    <div class="cyber-deck-controls-row">
-      <div class="filter-search-box">
-        <span class="filter-search-icon"><i class="fa-solid fa-magnifying-glass"></i></span>
-        <input type="text" id="movie-search-input" class="filter-search-input" placeholder="Search title, director, or year..." autocomplete="off" />
-      </div>
-
-      <div class="filter-controls-right">
-        <select id="movie-sort-select" class="filter-sort-select" aria-label="Sort movies by">
+    <div class="filter-drawer" id="filter-drawer">
+      <div class="filter-chip-row library-display-controls">
+        <label class="filter-chip-label" for="movie-sort-select">Sort</label>
+        <select id="movie-sort-select" class="filter-sort-select">
           <option value="v_date:desc">Watched ▾</option>
           <option value="v_date:asc">Watched ▴</option>
           <option value="rating:desc">Rating ▾</option>
@@ -61,30 +69,16 @@
           <option value="p_year:asc">Year ▴</option>
           <option value="movie:asc">Title A-Z</option>
         </select>
-
-        <button type="button" class="filter-toggle-btn" id="filter-toggle-btn" onclick="toggleFilterDrawer()" title="Toggle Multi-Tag Filters">
-          <i class="fa-solid fa-sliders"></i>
-          <span>Filters</span>
-          <span class="filter-badge-count" id="filter-count-badge" style="display: none;">0</span>
-        </button>
-
-        {% if can_remove %}
-        <a href="{{ url_for('movies.add_movie') }}" class="btn-add-cyber" title="Add New Entry">[ + ADD ]</a>
-        {% endif %}
-
-        <div class="view-toggle" style="display: flex; gap: 6px;">
-          <button id="btn-grid-view" class="view-toggle-btn active" title="Grid View" aria-label="Grid View">
+        <div class="view-toggle" role="group" aria-label="Library view">
+          <button type="button" id="btn-grid-view" class="view-toggle-btn active" title="Grid View" aria-label="Grid View" aria-pressed="true">
             <i class="fa-solid fa-table-cells-large"></i>
           </button>
-          <button id="btn-table-view" class="view-toggle-btn" title="Table View" aria-label="Table View">
+          <button type="button" id="btn-table-view" class="view-toggle-btn" title="Table View" aria-label="Table View" aria-pressed="false">
             <i class="fa-solid fa-list"></i>
           </button>
         </div>
       </div>
-    </div>
 
-    <!-- Collapsible Cyber Filter Drawer -->
-    <div class="filter-drawer" id="filter-drawer">
       <div class="filter-chip-row">
         <span class="filter-chip-label">Sentiment:</span>
         <button type="button" class="filter-chip chip-sentiment active" data-rating="">All</button>
@@ -128,6 +122,278 @@
   </div>
 
   <style>
+    .list_page .list_list.app-panel {
+      border-start-start-radius: 0;
+      border-start-end-radius: 0;
+    }
+
+    .library-tools {
+      margin-bottom: 8px;
+      padding-block: 10px;
+      border-bottom: 1px solid var(--app-panel-border);
+    }
+
+    .library-toolbar,
+    .library-toolbar-controls,
+    .library-watched-tab {
+      display: flex;
+      align-items: center;
+    }
+
+    .library-toolbar,
+    .library-toolbar-controls {
+      gap: clamp(6px, 1.2vw, 16px);
+    }
+
+    .library-watched-tab {
+      gap: 8px;
+    }
+
+    .library-toolbar .cyber-deck-heading {
+      flex: 0 0 auto;
+      width: auto;
+      flex-wrap: wrap;
+      justify-content: flex-start;
+      gap: 0 14px;
+    }
+
+    .library-toolbar .cyber-deck-tab {
+      min-height: 36px;
+      font-size: 1.4rem;
+      letter-spacing: 0.02em;
+      white-space: nowrap;
+      transition: color 0.2s ease, text-shadow 0.2s ease;
+    }
+
+    .library-toolbar .cyber-deck-tab::before,
+    .library-toolbar .cyber-deck-tab::after {
+      transition: color 0.2s ease, opacity 0.2s ease;
+    }
+
+    .library-entry-count {
+      color: var(--neon-gold);
+      font: 1.15rem/1 "VT323", monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .library-toolbar-controls {
+      flex: 1;
+      min-width: 0;
+      justify-content: flex-end;
+    }
+
+    .library-toolbar .filter-search-box {
+      flex: 0 1 auto;
+      width: clamp(13rem, 28vw, 19rem);
+      min-width: 0;
+      height: 36px;
+    }
+
+    .library-toolbar .filter-search-input {
+      min-width: 0;
+    }
+
+    .library-toolbar :is(.filter-toggle-btn, .btn-add-cyber) {
+      flex-shrink: 0;
+      height: 36px;
+      transition: color 0.2s ease, background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .library-toolbar :is(.filter-toggle-btn, .btn-add-cyber):focus-visible,
+    .library-display-controls .filter-sort-select:focus-visible {
+      outline: 2px solid var(--neon-cyan);
+      outline-offset: 2px;
+    }
+
+    .library-display-controls {
+      overflow: visible;
+    }
+
+    .library-display-controls .filter-sort-select {
+      flex: 0 1 auto;
+    }
+
+    .library-display-controls .view-toggle {
+      display: flex;
+      gap: 4px;
+    }
+
+    .library-filter-glyph,
+    .library-add-bracket {
+      display: none;
+    }
+
+    @media (max-width: 768px) {
+      .library-toolbar .cyber-deck-heading {
+        min-width: 0;
+        flex-wrap: nowrap;
+        gap: 0 10px;
+      }
+
+      .library-toolbar .cyber-deck-tab {
+        font-size: clamp(0.75rem, 2.5vw, 1.2rem);
+      }
+
+      .library-toolbar .cyber-deck-tab::before,
+      .library-toolbar .cyber-deck-tab::after {
+        margin-inline: 0;
+      }
+    }
+
+    @media (max-width: 600px) {
+      .library-tools {
+        padding-block-start: 4px;
+      }
+
+      .library-toolbar {
+        justify-content: space-between;
+        gap: 8px;
+      }
+
+      .library-toolbar-controls {
+        flex: none;
+        gap: 5px;
+      }
+
+      .library-toolbar .cyber-deck-heading {
+        flex: 1;
+        gap: 6px;
+      }
+
+      .library-watched-tab {
+        display: contents;
+      }
+
+      .library-toolbar .cyber-deck-tab {
+        --library-tab-marker-gap: clamp(4px, 1.3vw, 5px);
+        flex: none;
+        justify-content: flex-start;
+        min-height: 32px;
+        padding-inline: 0;
+        font-size: clamp(1rem, 4.8vw, 1.25rem);
+        font-size-adjust: 0.35;
+        font-size-adjust: ch-width 0.42;
+        line-height: 1;
+        letter-spacing: 0.02em;
+      }
+
+      .library-toolbar .cyber-deck-tab::before {
+        content: "[";
+        margin-inline-end: var(--library-tab-marker-gap);
+      }
+
+      .library-toolbar .cyber-deck-tab::after {
+        content: "]";
+        margin-inline-start: var(--library-tab-marker-gap);
+      }
+
+      .library-toolbar .cyber-deck-tab.active::before {
+        content: ">";
+      }
+
+      .library-toolbar .cyber-deck-tab.active::after {
+        content: "<";
+      }
+
+      .library-toolbar :is(.filter-search-box, .filter-toggle-btn, .btn-add-cyber) {
+        height: 32px;
+      }
+
+      .library-toolbar .filter-search-box {
+        flex: 0 0 30px;
+        padding-inline: 3px;
+        justify-content: center;
+        cursor: text;
+      }
+
+      .library-toolbar .filter-search-box:not(:focus-within) .filter-search-input,
+      .library-compact-label,
+      .library-entry-count {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+
+      .library-toolbar .filter-search-icon {
+        flex: none;
+      }
+
+      .library-toolbar .filter-toggle-btn {
+        position: relative;
+        width: 30px;
+        padding: 0;
+        justify-content: center;
+      }
+
+      .library-toolbar .filter-toggle-btn > .fa-sliders {
+        display: none;
+      }
+
+      .library-filter-glyph {
+        display: block;
+        width: 12px;
+        height: 9px;
+        background:
+          linear-gradient(currentColor, currentColor) center top / 12px 1px no-repeat,
+          linear-gradient(currentColor, currentColor) center / 8px 1px no-repeat,
+          linear-gradient(currentColor, currentColor) center bottom / 4px 1px no-repeat;
+      }
+
+      .library-toolbar .btn-add-cyber {
+        min-width: clamp(62px, 18vw, 68px);
+        padding-inline: 2px;
+        font-size: clamp(1rem, 4.45vw, 1.125rem) !important;
+        letter-spacing: 0;
+      }
+
+      .library-add-bracket {
+        display: inline;
+        font-size: 0.75em;
+      }
+
+      .library-toolbar .filter-badge-count {
+        position: absolute;
+        inset-block-start: -4px;
+        inset-inline-end: -4px;
+      }
+
+      .library-toolbar:has(.filter-search-box:focus-within) .cyber-deck-heading {
+        flex: 0 0 0;
+        overflow: hidden;
+      }
+
+      .library-toolbar:has(.filter-search-box:focus-within) .library-toolbar-controls {
+        flex: 1;
+      }
+
+      .library-toolbar .filter-search-box:focus-within {
+        flex: 1;
+        max-width: none;
+        padding-inline: 6px;
+        gap: 4px;
+      }
+    }
+
+    @media (max-width: 440px) {
+      .library-toolbar,
+      .library-toolbar-controls {
+        gap: 3px;
+      }
+
+      .library-toolbar .cyber-deck-tab {
+        font-size: clamp(0.96875rem, 4.8vw, 1.1875rem);
+      }
+
+      .library-toolbar .btn-add-cyber {
+        padding-inline: 1px;
+        font-size: clamp(0.9375rem, 4.5vw, 1.09375rem) !important;
+      }
+    }
+
     .view-toggle-btn {
       background: rgba(13, 22, 33, 0.4);
       color: #9eb0ba;
@@ -158,19 +424,19 @@
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
       gap: 22px;
-      padding: 16px 0 32px;
+      padding: clamp(14px, 2.1vw, 40px) 0 32px;
     }
-    
+
     @media (max-width: 600px) {
       .library-grid {
         grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
         gap: 12px;
       }
     }
-    
+
     .library-card {
-      background: rgba(19, 28, 39, 0.6);
-      border: 1px solid rgba(126, 181, 196, 0.2);
+      background: #171e29;
+      border: 1px solid #2c394b;
       border-radius: 12px;
       overflow: hidden;
       transition: transform 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
@@ -190,7 +456,6 @@
       position: relative;
       width: 100%;
       aspect-ratio: 2 / 3;
-      border-bottom: 1px solid rgba(126, 181, 196, 0.2);
       overflow: hidden;
       background: #111;
     }
@@ -206,61 +471,118 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 6px;
       margin-top: auto;
-    }
-    
-    .small-remove-btn {
-      font-family: "VT323", monospace;
-      font-size: 1.2rem;
-      background: transparent;
-      border: 1px solid rgba(229, 115, 115, 0.4);
-      color: #e57373;
-      padding: 2px 8px;
-      border-radius: 4px;
-      cursor: pointer;
-      transition: all 0.2s ease;
-      display: flex;
-      align-items: center;
-      justify-content: center;
+      padding-top: 8px;
+      border-top: 1px solid #2c394b;
     }
 
-    .small-remove-btn:hover {
-      background: rgba(229, 115, 115, 0.2);
-      color: white;
-      border-color: #e57373;
-      transform: scale(1.05);
+    .library-entry-actions {
+      display: inline-grid;
+      place-items: center;
+      min-width: 36px;
+      min-height: 32px;
+      padding: 0 6px;
+      border: 1px solid transparent;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--app-panel-title);
+      font: 0.9rem/1 var(--font-body);
+      cursor: pointer;
     }
-    
+
+    .library-entry-actions:is(:hover, :focus-visible) {
+      border-color: var(--surface-border);
+      background: var(--surface-card);
+    }
+
+    .card-footer .library-entry-actions {
+      margin-inline-end: -4px;
+      color: #8293a8;
+      letter-spacing: 0.14em;
+    }
+
+    .card-footer .library-entry-actions:is(:hover, :focus-visible) {
+      color: #e2e8f0;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      .table-lista1 tbody tr:not(:hover, :focus-within) .library-entry-actions {
+        opacity: 0;
+      }
+    }
+
+    .library-entry-menu {
+      position: fixed;
+      inset: auto;
+      right: clamp(8px, var(--entry-menu-right), calc(100vw - 10rem - 8px));
+      margin: 0;
+      width: 10rem;
+      padding: 4px;
+      border: 1px solid var(--surface-border);
+      border-radius: 8px;
+      background: #191c24;
+      box-shadow: 0 4px 16px rgb(0 0 0 / 35%);
+    }
+
+    .library-entry-menu button {
+      width: 100%;
+      min-height: 36px;
+      padding: 4px 8px;
+      border: 0;
+      border-radius: 4px;
+      background: transparent;
+      color: #ffb4ad;
+      font: inherit;
+      text-align: left;
+      cursor: pointer;
+    }
+
+    .library-entry-menu button:is(:hover, :focus-visible) {
+      background: rgb(255 180 173 / 10%);
+    }
+
+    .library-poster-rating {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+    }
+
     .card-details {
-      padding: 15px;
+      padding: clamp(10px, 1.2vw, 16px);
       flex: 1;
       display: flex;
       flex-direction: column;
-      background: transparent;
     }
-    
+
     .card-title {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      overflow: hidden;
+      overflow-wrap: anywhere;
       font-family: "VT323", monospace;
       font-size: 1.4rem;
       color: white;
-      margin: 0 0 5px 0;
+      margin: 0 0 5px;
       line-height: 1.2;
       text-decoration: none;
       transition: color 0.2s ease;
     }
-    
-    .card-title:hover {
-      color: #7eb5c4;
+
+    .card-title:is(:hover, :focus-visible) {
+      color: var(--neon-cyan);
     }
-    
+
     .card-meta {
       font-family: "VT323", monospace;
       font-size: 1rem;
       color: #9eb0ba;
-      margin: 0 0 10px 0;
+      margin: 0 0 10px;
       line-height: 1.2;
+      overflow-wrap: anywhere;
     }
-    
+
     .card-date {
       font-family: "VT323", monospace;
       font-size: 1.1rem;
@@ -268,12 +590,17 @@
       opacity: 0.8;
       display: flex;
       align-items: center;
+      flex-wrap: wrap;
       gap: 8px;
     }
-    
+
     .card-date i {
       font-size: 0.9rem;
       color: #7eb5c4;
+    }
+
+    .card-date [data-watch-date] {
+      white-space: nowrap;
     }
   </style>
 
@@ -300,7 +627,7 @@
             <th{% if can_remove %} style="padding: 10px"{% endif %}>{{ label }}</th>
             {% endif %}
             {% endfor %}
-            {% if can_remove %}<th style="padding: 10px"></th>{% endif %}
+            {% if can_remove %}<th scope="col" aria-label="Entry actions"></th>{% endif %}
           </tr>
         </thead>
         <tbody>
@@ -320,54 +647,81 @@
   </p>
 </div>
 
+{% if can_remove %}
+<div class="library-entry-menu" id="library-entry-menu" popover>
+  <button type="button" id="library-remove-entry" autofocus><span aria-hidden="true">&times;</span> Remove entry</button>
+</div>
+{% endif %}
+
 {{ library_result_templates(can_remove) }}
 
 <script>
 {% if can_remove %}
-  function confirmDeletion(movieName) {
-    return confirm(`Are you sure you want to remove "${movieName}"?`);
-  }
+  const entryMenu = document.getElementById("library-entry-menu");
+  const pendingRemovals = new Set();
+  let entryActions;
 
-  function handleDelete(btn) {
-    let movieId = btn.getAttribute('data-id');
-    const movieName = btn.getAttribute('data-movie');
-    const csrfToken = btn.getAttribute('data-csrf');
-    if (!isNaN(movieId)) movieId = parseInt(movieId, 10);
-    deleteMovie(btn, movieId, movieName, csrfToken);
-  }
+  document.querySelector(".list_list").addEventListener("click", (event) => {
+    const button = event.target.closest("[data-entry-actions]");
+    if (!button) return;
+    if (entryActions !== button) closeEntryMenu();
+    entryActions = button;
+    positionEntryMenu();
+  });
 
-  async function deleteMovie(btn, movieId, movieName, csrfToken) {
-    if (!confirmDeletion(movieName)) return;
-    
-    // Find either the row (if in table) or the card (if in grid)
-    const elementToRemove = btn.closest('tr') || btn.closest('.library-card');
-    
-    try {
-      const response = await fetch('/remove_movie', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Accept': 'application/json',
-          'X-CSRFToken': csrfToken
-        },
-        body: JSON.stringify({ movie_id: movieId })
-      });
-      
-      if (response.ok) {
-        if (elementToRemove) {
-          elementToRemove.style.transition = 'opacity 0.4s ease, transform 0.4s ease';
-          elementToRemove.style.opacity = '0';
-          elementToRemove.style.transform = 'scale(0.95)';
-          setTimeout(() => elementToRemove.remove(), 400);
-        }
-      } else {
-        alert('Failed to delete movie.');
-      }
-    } catch (e) {
-      console.error(e);
-      alert('Error deleting movie.');
+  function positionEntryMenu() {
+    const rect = entryActions.getBoundingClientRect();
+    if (rect.bottom <= 0 || rect.top >= window.innerHeight ||
+        rect.right <= 0 || rect.left >= window.innerWidth) {
+      closeEntryMenu();
+      return;
     }
+    entryMenu.style.setProperty("--entry-menu-right", (window.innerWidth - rect.right) + "px");
+    const opensBelow = rect.top < 56;
+    entryMenu.style.top = opensBelow ? (rect.bottom + 4) + "px" : "";
+    entryMenu.style.bottom = opensBelow ? "" : (window.innerHeight - rect.top + 4) + "px";
   }
+
+  function closeEntryMenu() {
+    if (entryMenu.matches(":popover-open")) entryMenu.hidePopover();
+  }
+  function repositionOpenEntryMenu() {
+    if (entryMenu.matches(":popover-open")) positionEntryMenu();
+  }
+  document.addEventListener("scroll", repositionOpenEntryMenu, true);
+  window.addEventListener("resize", repositionOpenEntryMenu);
+
+  document.getElementById("library-remove-entry").addEventListener("click", async () => {
+    const {id, movie, csrf} = entryActions.dataset;
+    closeEntryMenu();
+    entryActions.focus({preventScroll: true});
+    if (pendingRemovals.has(id) || !confirm('Permanently remove "' + movie + '" from Watched?')) return;
+
+    pendingRemovals.add(id);
+    try {
+      const response = await fetch({{ url_for('movies.remove_movie')|tojson }}, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Accept": "application/json",
+          "X-CSRFToken": csrf
+        },
+        body: JSON.stringify({movie_id: Number(id)})
+      });
+      if (!response.ok || !(await response.json()).success) {
+        alert("Could not remove this entry. Please try again.");
+        return;
+      }
+
+      reloadFilterResults();
+      searchInput.focus();
+    } catch (error) {
+      console.error("Error removing entry:", error);
+      alert("Could not remove this entry. Please try again.");
+    } finally {
+      pendingRemovals.delete(id);
+    }
+  });
 
   let sortDirection = 1;
   function sortTable(columnIndex, isNumeric = false) {
@@ -394,11 +748,6 @@
     
     rows.forEach(row => tbody.appendChild(row));
   }
-
-  document.querySelector(".list_list").addEventListener("click", (event) => {
-    const button = event.target.closest("[data-remove-movie]");
-    if (button) handleDelete(button);
-  });
 {% endif %}
 
   const friendUsername = {{ friend_username|tojson }};
@@ -413,12 +762,12 @@
     // The server already rendered page one when the library contains movies.
     page: {{ 2 if movies else 1 }},
     limit: 50,
-    hasNext: {{ (not movies or total_count > movies|length)|tojson }},
-    isLoading: false
+    hasNext: {{ (not movies or total_count > movies|length)|tojson }}
   };
+  let moviesRequest;
 
   const observer = new IntersectionObserver((entries) => {
-    if (entries[0].isIntersecting && filterState.hasNext && !filterState.isLoading) {
+    if (entries[0].isIntersecting && filterState.hasNext) {
       loadMoreMovies();
     }
   }, { threshold: 0.1 });
@@ -432,6 +781,7 @@
     const isOpen = drawer.classList.toggle("open");
     if (toggleBtn) {
       toggleBtn.classList.toggle("active", isOpen);
+      toggleBtn.setAttribute("aria-expanded", isOpen);
     }
   }
 
@@ -564,6 +914,10 @@
   });
 
   function reloadFilterResults() {
+{% if can_remove %}
+    closeEntryMenu();
+{% endif %}
+    moviesRequest?.abort();
     filterState.page = 1;
     filterState.hasNext = true;
     
@@ -580,8 +934,9 @@
   }
   
   async function loadMoreMovies() {
-    if (filterState.isLoading) return;
-    filterState.isLoading = true;
+    if (moviesRequest && !moviesRequest.signal.aborted) return;
+    const request = new AbortController();
+    moviesRequest = request;
 
     const params = new URLSearchParams({
       page: filterState.page,
@@ -599,14 +954,14 @@
     const url = `/api/movies?${params.toString()}`;
     
     try {
-      const response = await fetch(url);
+      const response = await fetch(url, {signal: request.signal});
       const data = await response.json();
-      
-      const metaBadge = document.getElementById("total-entries-badge");
-      if (friendUsername === null && metaBadge && data.total_count !== undefined) {
-        metaBadge.textContent = `${data.total_count} ENTRIES`;
+      if (request.signal.aborted) return;
+
+      if (typeof data.total_count === "number") {
+        document.getElementById("total-entries-badge").textContent = "(" + data.total_count + ")";
       }
-      
+
       const tbody = document.querySelector(".table-lista1 tbody");
       const gridContainer = document.getElementById("library-grid");
 
@@ -628,15 +983,18 @@
       
       filterState.hasNext = data.has_next || false;
     } catch (e) {
-      console.error("Error loading filtered movies:", e);
+      if (!request.signal.aborted) console.error("Error loading filtered movies:", e);
     } finally {
-      filterState.isLoading = false;
+      if (moviesRequest === request) moviesRequest = null;
     }
   }
 
   document.getElementById('btn-grid-view').addEventListener('click', function() {
     this.classList.add('active');
-    document.getElementById('btn-table-view').classList.remove('active');
+    this.setAttribute('aria-pressed', 'true');
+    const otherView = document.getElementById('btn-table-view');
+    otherView.classList.remove('active');
+    otherView.setAttribute('aria-pressed', 'false');
     document.getElementById('view-grid-container').style.display = 'block';
     document.getElementById('view-table-container').style.display = 'none';
     localStorage.setItem('kineto_library_view', 'grid');
@@ -644,7 +1002,10 @@
 
   document.getElementById('btn-table-view').addEventListener('click', function() {
     this.classList.add('active');
-    document.getElementById('btn-grid-view').classList.remove('active');
+    this.setAttribute('aria-pressed', 'true');
+    const otherView = document.getElementById('btn-grid-view');
+    otherView.classList.remove('active');
+    otherView.setAttribute('aria-pressed', 'false');
     document.getElementById('view-table-container').style.display = 'block';
     document.getElementById('view-grid-container').style.display = 'none';
     localStorage.setItem('kineto_library_view', 'table');

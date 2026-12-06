@@ -365,6 +365,7 @@ def test_signed_in_viewer_can_add_a_movie_and_find_it_in_discover(signed_in_page
     page.reload()
 
     page.goto(f"{app_url}/lista")
+    page.get_by_role("button", name="Filters", exact=True).click()
     page.get_by_role("button", name="Table View").click()
     movie = page.get_by_role("link", name=re.compile(r"^Arrival$", re.IGNORECASE))
     movie_row = page.get_by_role("row").filter(has=movie)
@@ -411,6 +412,7 @@ def test_tv_season_updates_preview_and_saved_library(signed_in_page, app_url, se
     title = f"{SHOW['title']}, {season_option}"
     expect(page.get_by_text(f"Saved {title}.", exact=True)).to_be_visible()
     page.goto(f"{app_url}/lista")
+    page.get_by_role("button", name="Filters", exact=True).click()
     page.get_by_role("button", name="Table View").click()
     link = page.get_by_role("link", name=title.upper(), exact=True)
     row = page.get_by_role("row").filter(has=link)
@@ -531,13 +533,14 @@ def test_filtered_library_displays_movie_fields_as_text(
     monkeypatch.setattr(
         "routes.main.get_movies_paginated", lambda *args, **kwargs: ([initial_movie], 1)
     )
-    missing_poster_movie = {
-        **movie, "id": 42, "movie": "Missing Poster", "poster": "ftp://example.invalid/poster"
-    }
+    long_title = ("Missing Poster: A Very Long Title " * 8).strip()
+    movies = [{**movie}, {
+        **movie, "id": 42, "movie": long_title, "poster": "ftp://example.invalid/poster"
+    }]
     page.route(
         "**/api/movies?*",
         lambda route: route.fulfill(json={
-            "movies": [movie, missing_poster_movie], "total_count": 2, "has_next": False
+            "movies": movies, "total_count": len(movies), "has_next": False
         }),
     )
     path = "/list/" + quote(FRIEND_NAME, safe="") if friend_view else "/lista"
@@ -547,22 +550,151 @@ def test_filtered_library_displays_movie_fields_as_text(
     initial_card = page.locator(".library-card").filter(has_text="INITIAL TITLE")
     expect(initial_card).to_be_visible()
     expect(page.locator(".table-lista1 tbody tr")).to_contain_text("INITIAL TITLE")
-    expect(initial_card.get_by_title("Remove Movie")).to_have_count(int(not friend_view))
+    card_actions = initial_card.get_by_role("button", name="Actions for Initial Title")
+    expect(card_actions).to_have_count(int(not friend_view))
+    expect(page.locator("#total-entries-badge")).to_have_text("(1)")
     expect(page.get_by_title("Add New Entry")).to_have_count(int(not friend_view))
     if friend_view:
-        expect(page.locator(".meta-dbname")).to_have_text(f"{FRIEND_NAME.upper()}_LIST.db")
+        expect(navigation).to_have_attribute("aria-label", f"{FRIEND_NAME}'s library")
         expect(page.locator("body")).to_have_class(re.compile(r"\blist_page_friend_theme\b"))
         expect(page.locator("canvas#canvas")).to_have_count(1)
         expect(navigation.get_by_role("link", name="PROFILE")).to_have_count(1)
         expect(navigation.get_by_role("link", name="COMPARE")).to_have_count(1)
         expect(navigation.get_by_role("link", name="WATCHLIST")).to_have_count(0)
     else:
-        expect(page.locator(".meta-dbname")).to_have_text("WATCHED_LIST.db")
         expect(page.locator("canvas#canvas")).to_have_count(0)
         expect(navigation.get_by_role("link", name="WATCHLIST")).to_have_attribute("href", "/watchlist")
 
+    panel = page.locator(".list_list.app-panel")
+    expect(panel).to_have_css("border-top-left-radius", "0px")
+    expect(panel).to_have_css("border-top-right-radius", "0px")
+    panel_color = "rgba(26, 47, 47, 0.95)" if friend_view else "rgba(42, 42, 55, 0.95)"
+    expect(panel).to_have_css("background-color", panel_color)
+    expect(page.locator("#total-entries-badge")).to_have_css("color", "rgb(196, 169, 109)")
+
+    search = page.get_by_role("searchbox", name="Search title, director, or year")
+    filters = page.get_by_role("button", name="Filters", exact=True)
+    page.locator("#total-entries-badge").evaluate('badge => badge.textContent = "(1295)"')
+    for width in (320, 358, 381, 390, 441, 621, 769, 1280, 1838):
+        page.set_viewport_size({"width": width, "height": 720})
+        bounds = page.evaluate("""() => {
+            const rect = (selector) => document.querySelector(selector)?.getBoundingClientRect().toJSON();
+            const grid = document.querySelector(".library-grid");
+            const gridStyle = getComputedStyle(grid);
+            return {
+                panel: rect(".list_list.app-panel"),
+                toolbar: rect(".library-toolbar"),
+                wordmark: rect(".site-header .site-wordmark"),
+                tabs: rect(".library-toolbar .cyber-deck-heading"),
+                tabLinks: Array.from(document.querySelectorAll(".library-toolbar .cyber-deck-tab"), tab => ({
+                    bounds: tab.getBoundingClientRect().toJSON(),
+                    fontSize: getComputedStyle(tab).fontSize,
+                    markers: ["::before", "::after"].map(pseudo => {
+                        const style = getComputedStyle(tab, pseudo);
+                        return {
+                            content: style.content.slice(1, -1).trim(),
+                            visible: style.display !== "none",
+                            gap: parseFloat(pseudo === "::before" ? style.marginInlineEnd : style.marginInlineStart),
+                            fontSize: style.fontSize,
+                        };
+                    }),
+                })),
+                count: rect(".library-entry-count"),
+                search: rect(".library-toolbar .filter-search-box"),
+                filters: rect("#filter-toggle-btn"),
+                add: rect(".library-toolbar .btn-add-cyber"),
+                poster: rect(".library-card img"),
+                badge: rect(".library-card .sentiment-badge"),
+                gridWidth: grid.getBoundingClientRect().width,
+                viewportWidth: document.documentElement.clientWidth,
+                columnGap: parseFloat(gridStyle.columnGap),
+                columns: gridStyle.gridTemplateColumns.split(" ").map(parseFloat),
+                fitsViewport: document.documentElement.scrollWidth <= innerWidth,
+            };
+        }""")
+        search_bounds = bounds["search"]
+        filters_bounds = bounds["filters"]
+        tabs = bounds["tabs"]
+        assert abs(filters_bounds["y"] - search_bounds["y"]) < 2
+        assert 0 < filters_bounds["left"] - search_bounds["right"] <= 16
+        if not friend_view:
+            add_bounds = bounds["add"]
+            assert abs(add_bounds["y"] - search_bounds["y"]) < 2
+            assert 0 < add_bounds["left"] - filters_bounds["right"] <= 16
+        last_control = bounds.get("add") or filters_bounds
+        assert abs(last_control["right"] - bounds["toolbar"]["right"]) < 2, width
+        assert 0 < search_bounds["width"] <= 304
+        assert bounds["fitsViewport"]
+        shared_header_gutter = min(44, max(16, 0.035 * width))
+        assert abs(bounds["wordmark"]["left"] - shared_header_gutter) < 1
+        poster = bounds["poster"]
+        assert abs(poster["left"] - bounds["toolbar"]["left"]) < 2
+        assert 7 <= bounds["badge"]["top"] - poster["top"] <= 9
+        viewport_width = bounds["viewportWidth"]
+        gutter = 10 if width <= 768 else viewport_width * 0.01
+        grid_width = viewport_width - 2 * (gutter + 1)
+        gap, min_card_width = (12, 140) if width <= 600 else (22, 200)
+        expected_columns = int((grid_width + gap) // (min_card_width + gap))
+        assert abs(bounds["gridWidth"] - grid_width) < 1
+        assert bounds["columnGap"] == gap
+        assert len(bounds["columns"]) == expected_columns
+        expected_card_width = (grid_width - gap * (expected_columns - 1)) / expected_columns
+        assert abs(poster["width"] + 2 - expected_card_width) < 1
+        assert abs(tabs["y"] - search_bounds["y"]) < 2
+        assert tabs["right"] < search_bounds["left"], width
+        if width <= 600:
+            tab_links = bounds["tabLinks"]
+            tab_boxes = [tab["bounds"] for tab in tab_links]
+            assert abs(tab_boxes[0]["left"] - bounds["toolbar"]["left"]) < 1
+            assert all(0 < right["left"] - left["right"] <= 6.1
+                       for left, right in zip(tab_boxes, tab_boxes[1:]))
+            assert tab_boxes[-1]["right"] < search_bounds["left"]
+            assert bounds["toolbar"]["top"] - bounds["panel"]["top"] <= 16
+            assert search_bounds["width"] == filters_bounds["width"] == 30
+            assert bounds["count"]["width"] == 1
+            if not friend_view:
+                assert add_bounds["width"] >= 62
+            assert [[marker["content"] for marker in tab["markers"]] for tab in tab_links] == (
+                [[">", "<"]] + [["[", "]"]] * (2 if friend_view else 1)
+            )
+            for tab in tab_links:
+                assert all(
+                    marker["visible"] and 4 <= marker["gap"] <= 5
+                    and marker["fontSize"] == tab["fontSize"]
+                    for marker in tab["markers"]
+                )
+            assert 30 <= poster["top"] - search_bounds["bottom"] <= 38
+
+    page.set_viewport_size({"width": 320, "height": 720})
+    expect(page.locator(".library-filter-glyph")).to_be_visible()
+    watched_tab = navigation.get_by_role("link", name=re.compile("WATCHED"))
+    expect(watched_tab).to_have_css("font-family", re.compile("VT323"))
+    expect(watched_tab).to_have_css("font-size", "15.5px")
+    if not friend_view:
+        add_link = page.get_by_role("link", name="+ ADD", exact=True)
+        expect(add_link).to_be_visible()
+        expect(add_link).to_have_css("font-family", re.compile("VT323"))
+        expect(add_link).to_have_css("font-size", "15px")
+        expect(add_link.locator(".library-add-bracket").first).to_be_visible()
+        expect(add_link.locator(".library-add-bracket").last).to_be_visible()
+    search_box = page.locator(".library-toolbar .filter-search-box")
+    search_box.click()
+    expect(search).to_be_focused()
+    assert search_box.bounding_box()["width"] >= 160
+    search.press("Tab")
+    expect(filters).to_be_focused()
+    page.set_viewport_size({"width": 1280, "height": 720})
+
+    if not friend_view:
+        expect(card_actions).to_have_css("opacity", "1")
+        card_actions.press("Enter")
+        expect(page.get_by_role("button", name="Remove entry")).to_be_focused()
+        page.keyboard.press("Escape")
+        expect(page.get_by_role("button", name="Remove entry")).to_be_hidden()
+        expect(card_actions).to_be_focused()
+
     with page.expect_request(lambda request: "/api/movies?" in request.url) as request:
-        page.locator("#movie-search-input").fill("Trip")
+        search.fill("Trip")
     params = parse_qs(urlsplit(request.value.url).query)
     assert params["search"] == ["Trip"]
     assert params.get("username") == ([FRIEND_NAME] if friend_view else None)
@@ -571,32 +703,67 @@ def test_filtered_library_displays_movie_fields_as_text(
     card = page.locator(".library-card").filter(has_text=title)
     expect(card.locator(".card-title")).to_have_text(title)
     expect(card.locator(".card-meta")).to_contain_text(RESULT_DIRECTOR.upper())
+    for selector in (".card-title", ".card-meta", ".card-date"):
+        expect(card.locator(selector)).to_have_css("font-family", re.compile("VT323"))
+    expect(card.locator(".card-footer")).to_have_css("border-top-width", "1px")
+    expect(card.locator(".card-date")).to_have_text("Jan 2026")
     expect(card.locator("img")).to_have_attribute("alt", RESULT_TITLE)
     expect(card.locator("img")).to_have_attribute("src", app_url + "/static/icona1.png")
-    missing_poster = page.locator(".library-card").filter(has_text="MISSING POSTER").locator("img")
-    expect(missing_poster).to_have_attribute("src", re.compile(r"^https://placehold\.co/"))
-    expect(card.get_by_title("Masterpiece")).to_be_visible()
+    long_card = page.locator(".library-card").filter(has_text="MISSING POSTER")
+    expect(long_card.locator("img")).to_have_attribute("src", re.compile(r"^https://placehold\.co/"))
+    long_card_title = long_card.locator(".card-title")
+    expect(long_card_title).to_have_attribute("title", long_title)
+    expect(long_card_title).to_have_css("-webkit-line-clamp", "2")
+    assert long_card_title.evaluate("(element) => element.scrollHeight > element.clientHeight")
+    badge = card.get_by_title("Masterpiece")
+    expect(badge).to_be_visible()
+    expect(badge).to_have_text("")
+    expect(badge).to_have_css("background-color", "rgba(13, 22, 33, 0.85)")
+    expect(page.locator("#total-entries-badge")).to_have_text("(2)")
     expect(card.get_by_title("Cinema")).to_have_count(1)
     expect(card.get_by_title("Rewatch")).to_have_count(1)
     href = card.locator(".card-title").get_attribute("href")
     assert parse_qs(urlsplit(href).query)["title"] == [RESULT_TITLE]
 
+    filters.click()
+    expect(filters).to_have_attribute("aria-expanded", "true")
+    expect(page.get_by_label("Sort", exact=True)).to_be_visible()
     page.get_by_role("button", name="Table View").click()
+    filters.click()
     row = page.get_by_role("row").filter(has_text=title)
     expect(row.get_by_role("link", name=title, exact=True)).to_be_visible()
     expect(row).to_contain_text(RESULT_DIRECTOR.upper())
     expect(row.get_by_title("Masterpiece")).to_be_visible()
 
+    actions = row.get_by_role("button", name=f"Actions for {RESULT_TITLE}", exact=True)
     if friend_view:
-        expect(row.get_by_role("button", name="X", exact=True)).to_have_count(0)
+        expect(actions).to_have_count(0)
     else:
-        page.route("**/remove_movie", lambda route: route.fulfill(json={"success": True}))
+        def remove_movie(route):
+            movies[:] = [item for item in movies if item["id"] != 41]
+            route.fulfill(json={"success": True})
+
+        page.route("**/remove_movie", remove_movie)
+        remove_entry = page.get_by_role("button", name="Remove entry")
+
+        actions.click()
+        expect(remove_entry).to_be_visible()
+        page.once("dialog", lambda dialog: dialog.dismiss())
+        remove_entry.click()
+        expect(remove_entry).to_be_hidden()
+        expect(row).to_be_visible()
+        assert len(movies) == 2
+
+        actions.click()
+        expect(remove_entry).to_be_visible()
         page.once("dialog", lambda dialog: dialog.accept())
         with page.expect_request(lambda request: request.url.endswith("/remove_movie")) as removal:
-            row.get_by_role("button", name="X", exact=True).click()
+            remove_entry.click()
         assert removal.value.post_data_json == {"movie_id": 41}
         assert removal.value.headers["x-csrftoken"]
+        expect(page.locator("#total-entries-badge")).to_have_text("(1)")
         expect(row).to_have_count(0)
+        expect(card).to_have_count(0)
 
 
 def test_friend_search_renders_names_and_search_terms_as_text(signed_in_page, app_url):

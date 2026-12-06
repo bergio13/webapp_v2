@@ -9,18 +9,26 @@
   {% endfor %}
 {% endmacro %}
 
+{% macro library_entry_actions(movie) %}
+  <button type="button" class="library-entry-actions" data-entry-actions data-csrf="{{ csrf_token() }}"
+          {% if movie %}data-id="{{ movie.id }}" data-movie="{{ movie.movie }}" aria-label="Actions for {{ movie.movie }}"{% endif %}
+          popovertarget="library-entry-menu" title="Entry actions">
+    <span aria-hidden="true">&bull;&bull;&bull;</span>
+  </button>
+{% endmacro %}
+
 {% macro library_card(movie, can_remove) %}
   <div class="library-card">
     <div class="card-poster-wrapper">
       <img class="card-poster" loading="lazy" alt="{{ movie.movie if movie else '' }}"
            {% if movie %}src="{{ movie.poster }}" onerror="this.onerror=null;this.src='https://placehold.co/500x750/0f172a/7eb5c4?text=No+Poster';"{% endif %}>
-      <div data-rating style="position: absolute; bottom: 8px; right: 8px;">
+      <div class="library-poster-rating" data-rating>
         {% if movie %}{{ render_sentiment_badge(movie.rating, compact=True) }}{% endif %}
       </div>
     </div>
     <div class="card-details">
       <a target="_blank" rel="noopener" class="card-title"
-         {% if movie %}href="{{ url_for('main.tmdb_redirect', title=movie.movie, tv=1 if movie.tv_show else 0) }}"{% endif %}>
+         {% if movie %}title="{{ movie.movie }}" href="{{ url_for('main.tmdb_redirect', title=movie.movie, tv=1 if movie.tv_show else 0) }}"{% endif %}>
         {{ movie.movie|upper if movie else '' }}
       </a>
       <div class="card-meta">
@@ -32,9 +40,7 @@
           {{ watch_date(movie, (16 if can_remove else 14) if not movie else none) }}
         </div>
         {% if can_remove %}
-        <button type="button" class="small-remove-btn" data-remove-movie data-csrf="{{ csrf_token() }}"
-                {% if movie %}data-id="{{ movie.id }}" data-movie="{{ movie.movie }}"{% endif %}
-                title="Remove Movie">x</button>
+        {{ library_entry_actions(movie) }}
         {% endif %}
       </div>
     </div>
@@ -66,9 +72,7 @@
     </td>
     {% if can_remove %}
     <td style="{{ padding }}">
-      <button type="button" class="table-button-list app-table-action-danger"
-              data-remove-movie data-csrf="{{ csrf_token() }}"
-              {% if movie %}data-id="{{ movie.id }}" data-movie="{{ movie.movie }}"{% endif %}>X</button>
+      {{ library_entry_actions(movie) }}
     </td>
     {% endif %}
   </tr>
@@ -98,14 +102,14 @@
 
   function appendLibraryResults(movies, tbody, grid) {
     const layouts = [
-      {container: tbody, templateId: "library-table-result"},
-      {container: grid, templateId: "library-grid-result"}
+      {container: tbody, layout: "table"},
+      {container: grid, layout: "grid"}
     ];
     const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-    for (const {container, templateId} of layouts) {
+    for (const {container, layout} of layouts) {
       if (!container) continue;
-      const template = document.getElementById(templateId);
+      const template = document.getElementById("library-" + layout + "-result");
       const results = document.createDocumentFragment();
 
       for (const movie of movies) {
@@ -137,6 +141,7 @@
         const params = new URLSearchParams({title, tv: movie.tv_show ? "1" : "0"});
         titleLink.href = `/tmdb_redirect?${params}`;
         titleLink.textContent = title.toUpperCase();
+        if (layout === "grid") titleLink.title = title;
         result.querySelector("[data-director]").textContent = String(movie.director || "Unknown").toUpperCase();
         result.querySelector("[data-year]").textContent = movie.p_year ?? "";
 
@@ -146,10 +151,11 @@
         const ratingTemplate = document.getElementById(`library-result-rating-${rating}`);
         result.querySelector("[data-rating]").append(ratingTemplate.content.cloneNode(true));
 
-        const button = result.querySelector("[data-remove-movie]");
+        const button = result.querySelector("[data-entry-actions]");
         if (button) {
           button.dataset.id = movie.id;
           button.dataset.movie = title;
+          button.setAttribute("aria-label", "Actions for " + title);
         }
 
         results.append(result);
