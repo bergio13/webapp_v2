@@ -238,7 +238,9 @@ def get_movies_paginated(parent_id, order_column='v_date', desc=True, page=1, li
                 "rewatch": _normalize_flag(row.get('rewatch')),
                 "tv_show": _normalize_flag(row.get('tv_show')),
                 "poster": row['poster'],
-                "cinema": _normalize_flag(row.get('cinema'))
+                "cinema": _normalize_flag(row.get('cinema')),
+                "season": row.get("season"),
+                "tmdb_id": row.get("tmdb_id"),
             }
             lista_dicts.append(movie_dict)
             

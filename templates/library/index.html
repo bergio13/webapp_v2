@@ -460,6 +460,125 @@
       background: #111;
     }
     
+    .library-season-stack .card-poster-wrapper {
+      width: calc(100% - 12px);
+      /* Keep the title aligned with the full-width 2:3 posters. */
+      margin: 0 12px 18px 0;
+      overflow: visible;
+      isolation: isolate;
+    }
+
+    .library-season-stack .card-date {
+      display: grid;
+      gap: 2px;
+      line-height: 1;
+    }
+
+    .library-last-watched-label {
+      color: #9eb0ba;
+      font-size: 0.875rem;
+    }
+
+    .library-season-stack .card-poster-wrapper::before,
+    .library-season-stack .card-poster-wrapper::after {
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      border: 1px solid #53687a;
+      border-radius: 0 10px 10px 5px;
+      background: #27394b;
+      content: "";
+    }
+
+    .library-season-stack .card-poster-wrapper::before {
+      transform: translate(11px, 10px);
+    }
+
+    .library-season-stack .card-poster-wrapper::after {
+      transform: translate(5px, 5px);
+      background: #3a5267;
+    }
+
+    .library-season-tab {
+      position: absolute;
+      inset: 8px -6px auto auto;
+      min-height: 40px;
+      padding: 0 10px;
+      border: 1px solid #a2c5ce;
+      border-radius: 5px 0 0 5px;
+      background: #142936;
+      color: #e6f4f6;
+      box-shadow: 0 2px 6px rgb(0 0 0 / 45%);
+      font: 1rem/1 "VT323", monospace;
+      letter-spacing: 0.06em;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+
+    .library-season-tab:is(:hover, :focus-visible) {
+      background: #294a58;
+    }
+
+    .library-season-tab:focus-visible,
+    .library-seasons-dialog-close:focus-visible {
+      outline: 2px solid #d5f7fc;
+      outline-offset: 2px;
+    }
+
+    .library-seasons-dialog {
+      box-sizing: border-box;
+      width: min(54rem, calc(100% - 24px));
+      max-width: none;
+      max-height: calc(100dvh - 24px);
+      margin: auto;
+      padding: 0 clamp(12px, 3vw, 24px);
+      border: 1px solid #53687a;
+      border-radius: 12px;
+      background: #171e29;
+      color: #e6f4f6;
+      overscroll-behavior: contain;
+    }
+
+    .library-seasons-dialog::backdrop {
+      background: rgb(7 12 20 / 78%);
+    }
+
+    .library-seasons-dialog-header {
+      position: sticky;
+      top: 0;
+      z-index: 3;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-block: 10px;
+      border-bottom: 1px solid #53687a;
+      background: #171e29;
+    }
+
+    .library-seasons-dialog-header h2 {
+      margin: 0;
+      font: clamp(1.4rem, 3vw, 2rem)/1.1 "VT323", monospace;
+      overflow-wrap: anywhere;
+    }
+
+    .library-seasons-dialog-close {
+      min-height: 40px;
+      padding-inline: 12px;
+      border: 1px solid #53687a;
+      border-radius: 6px;
+      background: #27394b;
+      color: inherit;
+      font: inherit;
+      cursor: pointer;
+    }
+
+    .library-season-grid {
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 130px), 1fr));
+      gap: 12px;
+      padding-block: 16px;
+    }
+
     .card-poster {
       width: 100%;
       height: 100%;
@@ -606,7 +725,7 @@
 
   <!-- Grid View -->
   <div id="view-grid-container" style="display: block;">
-    <div class="library-grid" id="library-grid">
+    <div class="library-grid" id="library-grid" data-season-years-url="{{ url_for('main.library_season_years') }}">
       {% for movie in movies %}
       {{ library_card(movie, can_remove) }}
       {% endfor %}
@@ -639,6 +758,16 @@
     </div>
   </div>
 
+  <dialog class="library-seasons-dialog" id="library-seasons-dialog" aria-labelledby="library-seasons-title">
+    <div class="library-seasons-dialog-header">
+      <h2 id="library-seasons-title"></h2>
+      <form method="dialog">
+        <button type="submit" class="library-seasons-dialog-close" autofocus>Close</button>
+      </form>
+    </div>
+    <div class="library-grid library-season-grid" id="library-season-entries"></div>
+  </dialog>
+
   <div id="infinite-scroll-sensor" style="height: 10px;"></div>
 
   <p class="legend-terminal app-legend">
@@ -654,8 +783,13 @@
 {% endif %}
 
 {{ library_result_templates(can_remove) }}
+<script src="{{ url_for('static', filename='js/library_seasons.js', v=3) }}"></script>
 
 <script>
+  const seasonStacks = setupLibrarySeasonStacks(
+    document.getElementById("library-grid"),
+    {{ season_stacks|tojson }}
+  );
 {% if can_remove %}
   const entryMenu = document.getElementById("library-entry-menu");
   const pendingRemovals = new Set();
@@ -914,6 +1048,7 @@
   });
 
   function reloadFilterResults() {
+    seasonStacks.reset([]);
 {% if can_remove %}
     closeEntryMenu();
 {% endif %}
@@ -950,8 +1085,10 @@
       order: filterState.order
     });
 
+    if (filterState.page === 1) params.set("season_stacks", "1");
     if (friendUsername !== null) params.set("username", friendUsername);
     const url = `/api/movies?${params.toString()}`;
+    let loadedPage = false;
     
     try {
       const response = await fetch(url, {signal: request.signal});
@@ -966,7 +1103,9 @@
       const gridContainer = document.getElementById("library-grid");
 
       if (data.movies && data.movies.length > 0) {
-        appendLibraryResults(data.movies, tbody, gridContainer);
+        if (filterState.page === 1) seasonStacks.reset(data.season_stacks || []);
+        appendLibraryResults(data.movies, tbody, gridContainer, seasonStacks);
+        loadedPage = true;
         filterState.page++;
       } else if (filterState.page === 1) {
         const emptyDiv = document.createElement("div");
@@ -985,7 +1124,14 @@
     } catch (e) {
       if (!request.signal.aborted) console.error("Error loading filtered movies:", e);
     } finally {
-      if (moviesRequest === request) moviesRequest = null;
+      if (moviesRequest === request) {
+        moviesRequest = null;
+        if (loadedPage && filterState.hasNext && sensor) {
+          // A page may add few or no new cards when its seasons are already stacked.
+          observer.unobserve(sensor);
+          observer.observe(sensor);
+        }
+      }
     }
   }
 

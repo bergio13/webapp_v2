@@ -30,6 +30,7 @@ from database import (
 from extensions import cache, limiter
 from services import tmdb_service
 from services.cinema_trivia import get_daily_trivia
+from services.library_seasons import build_season_stacks, get_season_air_years
 from utils import (
     get_watched_title_year_lookup,
     make_user_cache_key,
@@ -122,16 +123,52 @@ def hello():
 # Movie list views
 # ---------------------------------------------------------------------------
 
+def _serialize_library_movie(movie):
+    watched_on = movie["v_date"]
+    return dict(movie, v_date=watched_on.isoformat() if hasattr(watched_on, "isoformat") else watched_on)
+
+
+def _library_season_stacks(user_id, movies, total_count, **filters):
+    if filters.get("media_type") == "movie":
+        return []
+    if total_count <= len(movies):
+        return build_season_stacks(movies)
+
+    # A season on a later page still belongs on the stack when its first card appears.
+    tv_filters = {**filters, "media_type": "tv", "order_column": "lista_id", "desc": True}
+    tv_movies = []
+    page = 1
+    while True:
+        batch, tv_count = get_movies_paginated(user_id, page=page, limit=500, **tv_filters)
+        tv_movies.extend(batch)
+        if not batch or len(tv_movies) >= tv_count:
+            return build_season_stacks(tv_movies)
+        page += 1
+
+
+def _serialize_season_stacks(stacks):
+    return [
+        dict(stack, movies=[_serialize_library_movie(movie) for movie in stack["movies"]])
+        for stack in stacks
+    ]
+
+
 def _render_library(user_id, friend_username=None):
     try:
         movies, total_count = get_movies_paginated(user_id, page=1, limit=50)
+        season_stacks = _library_season_stacks(user_id, movies, total_count)
     except Exception:
         current_app.logger.exception("Failed to load library for user %s", user_id)
         movies = []
         total_count = 0
+        season_stacks = []
         flash("Something went wrong, please refresh the page", category="error")
     return render_template(
-        "library/index.html", movies=movies, total_count=total_count, friend_username=friend_username
+        "library/index.html",
+        movies=movies,
+        total_count=total_count,
+        friend_username=friend_username,
+        season_stacks=_serialize_season_stacks(season_stacks),
     )
 
 
@@ -185,12 +222,9 @@ def api_movies():
     if sort_by not in valid_sorts:
         sort_by = "v_date"
 
-    movies, total_count = get_movies_paginated(
-        user_id,
+    filters = dict(
         order_column=sort_by,
         desc=desc,
-        page=page,
-        limit=limit,
         search=search,
         rating=rating,
         media_type=media_type,
@@ -198,19 +232,29 @@ def api_movies():
         rewatch=rewatch,
         year=year,
     )
+    movies, total_count = get_movies_paginated(user_id, page=page, limit=limit, **filters)
 
-    serialized = []
-    for m in movies:
-        m_copy = dict(m)
-        if hasattr(m["v_date"], "isoformat"):
-            m_copy["v_date"] = m["v_date"].isoformat()
-        serialized.append(m_copy)
-
-    return jsonify({
-        "movies": serialized,
+    results = {
+        "movies": [_serialize_library_movie(movie) for movie in movies],
         "has_next": (page * limit) < total_count,
         "total_count": total_count,
-    })
+    }
+    if page == 1 and request.args.get("season_stacks") == "1":
+        results["season_stacks"] = _serialize_season_stacks(
+            _library_season_stacks(user_id, movies, total_count, **filters)
+        )
+    return jsonify(results)
+
+
+@main_bp.get("/api/library/season_years")
+@limiter.limit("3000 per hour")
+def library_season_years():
+    series_id = max(0, request.args.get("series_id", 0, type=int))
+    title = request.args.get("title", "").strip()
+    year = request.args.get("year", type=int)
+    if not series_id and not title:
+        return jsonify({"seasons": []}), 400
+    return jsonify({"seasons": get_season_air_years(series_id, title, year)})
 
 
 @main_bp.route("/api/watched_lookup")

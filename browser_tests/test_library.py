@@ -766,6 +766,127 @@ def test_filtered_library_displays_movie_fields_as_text(
         expect(card).to_have_count(0)
 
 
+def test_library_groups_seasons_across_pages_and_after_filtering(signed_in_page, app_url, monkeypatch):
+    page = signed_in_page
+    page.set_viewport_size({"width": 390, "height": 720})
+
+    def entry(entry_id, title, *, tv=1, **fields):
+        return {
+            "id": entry_id, "movie": title, "director": "A Director", "genre": "Drama",
+            "p_year": 2018, "v_date": date(2026, 1, 15), "rating": 4,
+            "rewatch": 0, "tv_show": tv, "cinema": 0, "poster": "/static/icona1.png", **fields,
+        }
+
+    movies = [
+        entry(1, "Northbound, The Crossing", tmdb_id=202, season=2),
+        entry(2, "Northbound, The Crossing", rewatch=1, tmdb_id=202),
+        entry(3, "Northbound, Season 1", tv=0),
+        entry(4, "One Season, Season 1"),
+        entry(5, "Older Series, Season 1"),
+        entry(6, "Older Series, The Return", director="Another Director"),
+        *[entry(i, f"Film {i}", tv=0) for i in range(7, 51)],
+        entry(51, "Northbound (Season 1)", tmdb_id=202),
+        entry(52, "Northbound, Season 3", tmdb_id=202, v_date=date(2026, 4, 4)),
+        entry(53, "Northbound, Season 1", tmdb_id=301),
+    ]
+
+    def get_movies(user_id, page, limit, search=None, media_type=None, **kwargs):
+        matching = [
+            movie for movie in movies
+            if (not search or search.lower() in movie["movie"].lower())
+            and (media_type != "tv" or movie["tv_show"])
+        ]
+        return matching[(page - 1) * limit:page * limit], len(matching)
+
+    season_catalogs = {
+        202: [(0, "Specials", "2017"), (1, "Season 1", "2018"), (2, "The Crossing", "2021"),
+              (3, "Season 3", "2023"), (4, "Season 4", "2025")],
+        501: [(1, "Season 1", "2018"), (2, "The Return", "2022"), (3, "Season 3", "2024")],
+    }
+
+    def get_seasons(series_id):
+        return {"seasons": [
+            {"number": number, "name": name, "year": year}
+            for number, name, year in season_catalogs[series_id]
+        ]}
+
+    def search_titles(title, **kwargs):
+        assert title == "Older Series"
+        return [
+            {"id": 502, "title": title, "year": "2021", "type": "tv"},
+            {"id": 501, "title": title, "year": "2018", "type": "tv"},
+        ]
+
+    monkeypatch.setattr("routes.main.get_movies_paginated", get_movies)
+    monkeypatch.setattr("services.tmdb_service.get_tv_series_seasons", get_seasons)
+    monkeypatch.setattr("services.tmdb_service.search_titles", search_titles)
+    assert page.goto(f"{app_url}/lista").ok
+
+    grid = page.locator("#library-grid")
+    tab = grid.get_by_role("button", name="3 seasons of Northbound")
+    expect(tab).to_be_visible()
+    expect(tab).to_have_text("3 SEASONS")
+    expect(grid.get_by_role("link", name="NORTHBOUND", exact=True)).to_have_count(1)
+    expect(grid.get_by_role("link", name="ONE SEASON, SEASON 1")).to_be_visible()
+    expect(grid.get_by_role("button", name="2 seasons of Older Series")).to_be_visible()
+
+    stack = grid.locator('.library-season-stack[data-entry-id="1"]')
+    film = grid.locator('.library-card[data-entry-id="3"]')
+    expect(stack.locator(".card-meta")).to_have_text("A DIRECTOR \u2022 2018\u20132023")
+    expect(stack.locator(".card-footer")).to_contain_text("Last watched")
+    expect(stack.locator("time")).to_have_text("Apr 2026")
+    expect(stack.locator("time")).to_have_attribute("datetime", "2026-04-04")
+    expect(stack.locator("[data-entry-actions]")).to_have_count(0)
+    expect(grid.locator('[data-entry-id="5"] .card-meta')).to_have_text("2018\u20132022")
+    for width in (390, 1280):
+        page.set_viewport_size({"width": width, "height": 720})
+        stack_bounds = stack.bounding_box()
+        film_bounds = film.bounding_box()
+        stack_title = stack.locator(".card-title").bounding_box()
+        film_title = film.locator(".card-title").bounding_box()
+        assert abs(stack_bounds["y"] - film_bounds["y"]) <= 1
+        assert abs(stack_title["y"] - film_title["y"]) <= 1
+        assert abs(stack_bounds["height"] - film_bounds["height"]) <= 1
+
+    page.set_viewport_size({"width": 390, "height": 720})
+    tab.press("Enter")
+    dialog = page.get_by_role("dialog", name="Northbound")
+    expect(dialog.get_by_role("button", name="Close")).to_be_focused()
+    expect(dialog.locator(".card-title")).to_have_text([
+        "NORTHBOUND (SEASON 1)", "NORTHBOUND, THE CROSSING",
+        "NORTHBOUND, THE CROSSING", "NORTHBOUND, SEASON 3",
+    ])
+    assert dialog.bounding_box()["width"] <= 390
+    dialog.get_by_role("button", name="Actions for Northbound, Season 3").click()
+    expect(dialog.get_by_role("button", name="Remove entry")).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(dialog.get_by_role("button", name="Remove entry")).to_be_hidden()
+    page.keyboard.press("Escape")
+    expect(dialog).to_be_hidden()
+    expect(tab).to_be_focused()
+
+    page.locator("#infinite-scroll-sensor").scroll_into_view_if_needed()
+    expect(page.locator(".table-lista1 tbody tr")).to_have_count(len(movies))
+    expect(grid.locator(".library-card")).to_have_count(len(movies) - 4)
+    expect(tab).to_have_count(1)
+
+    search = page.get_by_role("searchbox", name="Search title, director, or year")
+    search.fill("Northbound")
+    expect(grid.locator(".library-card")).to_have_count(3)
+    expect(tab).to_be_visible()
+    expect(stack.locator("time")).to_have_text("Apr 2026")
+    expect(page.locator("#total-entries-badge")).to_have_text("(6)")
+
+    search.fill("Northbound,")
+    expect(grid.get_by_role("button", name="2 seasons of Northbound")).to_be_visible()
+    expect(stack.locator(".card-meta")).to_have_text("A DIRECTOR \u2022 2021\u20132023")
+
+    search.fill("The Crossing")
+    expect(grid.locator(".library-card")).to_have_count(2)
+    expect(tab).to_have_count(0)
+    expect(page.locator("#total-entries-badge")).to_have_text("(2)")
+
+
 def test_friend_search_renders_names_and_search_terms_as_text(signed_in_page, app_url):
     page = signed_in_page
 
