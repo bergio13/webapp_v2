@@ -861,6 +861,31 @@ def get_or_create_personal_watchlist(user_id):
         logger.error(f"Error getting/creating personal watchlist: {e}")
         return None
 
+def get_shared_watchlist_partners(user_id):
+    user_id = int(user_id)
+    watchlists = (
+        client.table("watchlists").select("user1_id,user2_id")
+        .or_(f"user1_id.eq.{user_id},user2_id.eq.{user_id}").execute()
+    ).data or []
+    partner_ids = set()
+    for watchlist in watchlists:
+        first_id, second_id = watchlist["user1_id"], watchlist.get("user2_id")
+        if second_id is None:
+            continue
+        if first_id == user_id:
+            partner_ids.add(second_id)
+        elif second_id == user_id:
+            partner_ids.add(first_id)
+    partner_ids.discard(user_id)
+    if not partner_ids:
+        return []
+
+    partners = (
+        client.table("users").select("id,username").in_("id", sorted(partner_ids)).execute()
+    ).data or []
+    return sorted(partners, key=lambda partner: (partner["username"].casefold(), partner["id"]))
+
+
 def get_or_create_shared_watchlist(user1_id, user2_id):
     try:
         # Check both ordering permutations

@@ -36,6 +36,28 @@ def test_movie_update_reports_no_matching_row(database_query):
     assert query.update.call_args.args[0]["tv_show"] == 1
 
 
+def test_shared_watchlist_directory_loads_only_participants(database_query):
+    client, query = database_query
+    query.execute.side_effect = [
+        SimpleNamespace(data=[
+            {"user1_id": 12, "user2_id": None},
+            {"user1_id": 12, "user2_id": 20},
+            {"user1_id": 11, "user2_id": 12},
+            {"user1_id": 20, "user2_id": 12},
+            {"user1_id": 30, "user2_id": 40},
+        ]),
+        SimpleNamespace(data=[{"id": 11, "username": "Zoe"}, {"id": 20, "username": "ash"}]),
+    ]
+
+    assert database.get_shared_watchlist_partners("12") == [
+        {"id": 20, "username": "ash"}, {"id": 11, "username": "Zoe"},
+    ]
+    assert client.table.call_args_list == [call("watchlists"), call("users")]
+    assert query.select.call_args_list == [call("user1_id,user2_id"), call("id,username")]
+    query.or_.assert_called_once_with("user1_id.eq.12,user2_id.eq.12")
+    query.in_.assert_called_once_with("id", [11, 20])
+
+
 def test_watchlist_removal_filters_by_membership(database_query):
     client, query = database_query
     query.execute.side_effect = [

@@ -1,0 +1,34 @@
+{% macro library_navigation(active, count, friend_username=none, shared_friend_id=none) %}
+{% if friend_username is not none and shared_friend_id is none %}
+  {% set label = friend_username ~ "'s library" %}
+  {% set links = [
+    ('watched', 'WATCHED', url_for('main.lista_user', username=friend_username)),
+    ('profile', 'PROFILE', url_for('profile.profile_friend', username=friend_username)),
+    ('compare', 'COMPARE', url_for('social.compare_taste', username=friend_username))
+  ] %}
+{% else %}
+  {% set label = "Shared watchlist with " ~ friend_username if shared_friend_id is not none else "Your library" %}
+  {% set links = [
+    ('watched', 'WATCHED', url_for('main.lista')),
+    ('watchlist', 'WATCHLIST', url_for('watchlist.personal_watchlist')),
+    ('shared', 'SHARED WATCHLISTS', url_for('watchlist.shared_watchlists'))
+  ] %}
+{% endif %}
+<nav class="cyber-deck-heading" aria-label="{{ label }}">
+  {% for key, name, url in links %}
+    {% if key == active %}<span class="library-active-tab">{% endif %}
+    <a href="{{ url }}" class="cyber-deck-tab{% if key == 'shared' %} library-shared-tab{% endif %}{% if key == active %} active{% endif %}"
+       aria-label="{{ name }}"{% if key == active %} aria-current="{{ 'location' if shared_friend_id is not none else 'page' }}"{% endif %}>
+      {% if key == 'shared' %}
+      <span class="library-shared-tab-full">{{ name }}</span><span class="library-shared-tab-short">SHARED</span>
+      {% else %}
+      {{ name }}
+      {% endif %}
+    </a>
+    {% if key == active %}
+      {% if count is not none %}<span class="library-entry-count" id="total-entries-badge">({{ count }})</span>{% endif %}
+      </span>
+    {% endif %}
+  {% endfor %}
+</nav>
+{% endmacro %}

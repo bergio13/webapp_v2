@@ -1,414 +1,110 @@
-{% extends 'base.html' %} 
-{% block title %}{% if is_shared %}Shared Watchlist{% else %}Watchlist{% endif %}{% endblock %} 
-{% block body_class %} watchlist_page theme-list{% endblock %}
-{% block content %}
+{% extends "library/_layout.html" %}
+{% from "library/_navigation.html" import library_navigation %}
+{% from "library/_results.html" import library_entry_actions %}
 
-
-
-<style>
-  .watchlist-container {
-    padding: 2rem;
-    max-width: 1200px;
-    margin: 0 auto;
-    min-height: 80vh;
-  }
-
-  .section-title {
-    font-family: "VT323", "Courier New", monospace;
-    font-size: 2.5rem;
-    color: var(--ocean-light, #d0dde5);
-    letter-spacing: 2px;
-    margin-bottom: 2rem;
-    display: flex;
-    align-items: center;
-    gap: 15px;
-  }
-
-  .section-title span {
-    color: var(--ocean-blue, #7eb5c4);
-  }
-
-  /* Add Form Styling */
-  .add-form-container {
-    background: rgba(26, 38, 52, 0.5);
-    border: 1px solid rgba(126, 181, 196, 0.2);
-    border-radius: 12px;
-    padding: 20px;
-    margin-bottom: 30px;
-    position: relative;
-    backdrop-filter: blur(10px);
-  }
-
-  .w-form {
-    display: flex;
-    align-items: center;
-    gap: 15px;
-  }
-
-  .w-input-group {
-    flex: 1;
-    position: relative;
-  }
-
-  .w-input {
-    box-sizing: border-box;
-    width: 100%;
-    background: rgba(19, 28, 39, 0.8);
-    border: 1px solid rgba(126, 181, 196, 0.3);
-    color: white;
-    font-family: "VT323", monospace;
-    font-size: 1.2rem;
-    padding: 12px 15px;
-    border-radius: 6px;
-    outline: none;
-  }
-
-  .w-input:focus {
-    border-color: var(--ocean-blue, #7eb5c4);
-    box-shadow: 0 0 10px rgba(126, 181, 196, 0.2);
-  }
-
-  .w-btn {
-    box-sizing: border-box;
-    font-family: "VT323", monospace;
-    font-size: 1.2rem;
-    background: rgba(129, 199, 132, 0.15);
-    border: 1px solid #81c784;
-    color: #81c784;
-    padding: 12px 24px;
-    border-radius: 6px;
-    cursor: pointer;
-    transition: all 0.3s ease;
-    white-space: nowrap;
-    display: inline-flex;
-    justify-content: center;
-    align-items: center;
-  }
-
-  .w-btn:hover {
-    background: rgba(129, 199, 132, 0.35);
-    box-shadow: 0 4px 10px rgba(129, 199, 132, 0.2);
-  }
-
-  /* Grid Display */
-  .w-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-    gap: 25px;
-  }
-
-  .w-card {
-    background: rgba(19, 28, 39, 0.6);
-    border: 1px solid rgba(126, 181, 196, 0.2);
-    border-radius: 12px;
-    overflow: hidden;
-    transition: transform 0.3s ease, border-color 0.3s ease;
-    display: flex;
-    flex-direction: column;
-  }
-
-  .w-card:hover {
-    transform: translateY(-5px);
-    border-color: var(--ocean-blue, #7eb5c4);
-    box-shadow: 0 10px 20px rgba(0,0,0,0.3), 0 0 15px rgba(126, 181, 196, 0.2);
-  }
-
-  .w-poster-wrapper {
-    position: relative;
-    width: 100%;
-    aspect-ratio: 2 / 3;
-    background: linear-gradient(110deg, #131c27 8%, #1f2e40 18%, #131c27 33%);
-    background-size: 200% 100%;
-    animation: posterShimmer 2s linear infinite;
-    overflow: hidden;
-    border-bottom: 1px solid rgba(126, 181, 196, 0.2);
-  }
-
-  .w-poster {
-    width: 100%;
-    height: 100%;
-    aspect-ratio: 2 / 3;
-    object-fit: cover;
-    display: block;
-  }
-
-  .w-info {
-    padding: 15px;
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-  }
-
-  .w-title {
-    font-family: "VT323", monospace;
-    font-size: 1.4rem;
-    color: white;
-    margin: 0 0 5px 0;
-    line-height: 1.2;
-  }
-
-  .w-meta {
-    font-family: "VT323", monospace;
-    font-size: 1rem;
-    color: var(--ocean-grey, #9eb0ba);
-    margin: 0 0 15px 0;
-  }
-
-  .w-added-by {
-    font-family: "VT323", monospace;
-    font-size: 0.9rem;
-    color: var(--ocean-blue, #7eb5c4);
-    margin: 0 0 15px 0;
-    opacity: 0.8;
-  }
-
-  .w-remove-form {
-    margin-top: auto;
-  }
-
-  .w-remove-btn {
-    width: 100%;
-    font-family: "VT323", monospace;
-    font-size: 1rem;
-    background: rgba(229, 115, 115, 0.1);
-    border: 1px dashed #e57373;
-    color: #e57373;
-    padding: 8px;
-    border-radius: 4px;
-    cursor: pointer;
-    transition: all 0.3s ease;
-  }
-
-  .w-remove-btn:hover {
-    background: rgba(229, 115, 115, 0.25);
-    border-style: solid;
-    color: white;
-  }
-
-  /* Autocomplete */
-  .autocomplete-items {
-    position: absolute;
-    border: 1px solid rgba(126, 181, 196, 0.3);
-    z-index: 99;
-    top: 100%;
-    margin-top: 4px;
-    left: 0;
-    right: 0;
-    background-color: rgba(19, 28, 39, 0.95);
-    backdrop-filter: blur(10px);
-    border-radius: 6px;
-    max-height: 300px;
-    overflow-y: auto;
-    font-family: inherit;
-  }
-
-  .autocomplete-items::-webkit-scrollbar { width: 6px; }
-  .autocomplete-items::-webkit-scrollbar-thumb { background: rgba(126, 181, 196, 0.4); border-radius: 4px; }
-
-  .autocomplete-item {
-    padding: 10px 15px;
-    cursor: pointer;
-    border-bottom: 1px solid rgba(126, 181, 196, 0.1);
-    display: flex;
-    align-items: center;
-    gap: 15px;
-  }
-
-  .autocomplete-item:hover {
-    background-color: rgba(126, 181, 196, 0.15);
-  }
-
-  .autocomplete-item img {
-    width: 35px;
-    height: 50px;
-    object-fit: cover;
-    border-radius: 4px;
-  }
-
-  .ac-title { font-family: "VT323", monospace; font-size: 1.2rem; color: white; }
-  .ac-year { font-family: "VT323", monospace; font-size: 1rem; color: var(--ocean-grey); margin-top: 2px;}
-
-  .empty-state {
-    text-align: center;
-    font-family: "VT323", monospace;
-    font-size: 1.5rem;
-    color: var(--ocean-grey);
-    padding: 40px;
-    border: 1px dashed rgba(126, 181, 196, 0.3);
-    border-radius: 12px;
-  }
-
-  @media (max-width: 768px) {
-    .w-form { 
-      flex-direction: column; 
-      align-items: stretch; 
-      gap: 12px;
-    }
-    .w-input-group {
-      width: 100%;
-    }
-    .w-btn { 
-      width: 100%; 
-    }
-    .w-grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 15px; }
-    .watchlist-container { padding: 1rem; }
-    .section-title { font-size: 1.8rem; flex-wrap: wrap; }
-  }
-</style>
-
-<canvas class="canvas_watchlist" id="canvas"></canvas>
-<script src="/static/js/canvas_bg.js"></script>
-
-<div class="watchlist-container">
-  {% include 'analytics/_wayfinder.html' %}
-
-  <!-- Controls Toolbar (Search to Add + Filter Current) -->
-  <div class="cyber-deck-controls-row" style="margin-bottom: 26px;">
-    <form method="post" action="/watchlist/add" id="addForm" style="display: flex; align-items: center; gap: 8px; flex: 1; max-width: 420px;">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
-      {% if is_shared %}
-      <input type="hidden" name="friend_id" value="{{ friend_id }}" />
-      {% endif %}
-      <input type="hidden" id="year" name="year" />
-      <input type="hidden" id="tv" name="tv" value="0" />
-      <input type="hidden" id="tmdb_id" name="tmdb_id" />
-      <input type="hidden" id="poster_url" name="poster_url" />
-
-      <div class="filter-search-box" style="position: relative; width: 100%; max-width: 100%;">
-        <span class="filter-search-icon"><i class="fa-solid fa-magnifying-glass"></i></span>
-        <input type="text" id="title" name="title" class="filter-search-input" placeholder="Search movie to add..." autocomplete="off" required />
-        <div id="autocomplete-list" class="autocomplete-items"></div>
+{% block page_title %}{{ "Shared Watchlist" if is_shared else "Watchlist" }}{% endblock %}
+{% block body_class %} list_page{% if is_shared %} list_page_friend_theme{% endif %}{% endblock %}
+{% block body %}
+<div class="list_list app-panel app-panel-mobile" id="watchlist-panel">
+  <div class="library-tools">
+    <div class="library-toolbar">
+      {{ library_navigation("shared", items|length, friend_username, friend_id) if is_shared
+         else library_navigation("watchlist", items|length) }}
+      <div class="library-toolbar-controls">
+        <label class="filter-search-box">
+          <span class="filter-search-icon" aria-hidden="true"><i class="fa-solid fa-magnifying-glass"></i></span>
+          <input type="search" class="filter-search-input" id="watchlist-search"
+                 aria-label="Search title, director, or year" placeholder="Search title, director, or year" autocomplete="off">
+        </label>
+        <button type="button" class="btn-add-cyber" id="watchlist-add-toggle" title="Add to Watchlist"
+                aria-expanded="false" aria-controls="watchlist-add-form">
+          <span class="library-add-bracket" aria-hidden="true">[</span><span>+ ADD</span><span class="library-add-bracket" aria-hidden="true">]</span>
+        </button>
       </div>
+    </div>
 
-      <button type="submit" class="btn-add-cyber" style="height: 38px;">[ + ADD ]</button>
+    {% if is_shared %}
+    <p class="watchlist-shared-with">Shared with {{ friend_username }}</p>
+    {% endif %}
+
+    <form method="post" action="{{ url_for('watchlist.add_item') }}" id="watchlist-add-form" class="watchlist-add-form"
+          data-search-url="{{ url_for('movies.search_tmdb') }}" hidden>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      {% if is_shared %}
+      <input type="hidden" name="friend_id" value="{{ friend_id }}">
+      {% endif %}
+      <input type="hidden" name="year">
+      <input type="hidden" name="tv" value="0">
+      <input type="hidden" name="tmdb_id">
+      <input type="hidden" name="poster_url">
+      <div class="watchlist-title-field">
+        <label class="filter-search-box">
+          <span class="filter-search-icon" aria-hidden="true"><i class="fa-solid fa-magnifying-glass"></i></span>
+          <input type="search" id="watchlist-add-title" name="title" class="filter-search-input"
+                 aria-label="Find a movie or TV show to add" placeholder="Find a movie or TV show"
+                 autocomplete="off" aria-controls="watchlist-suggestions" required>
+        </label>
+        <ul class="watchlist-suggestions" id="watchlist-suggestions" aria-label="Title matches" hidden></ul>
+      </div>
+      <button type="submit" class="btn-add-cyber">Save</button>
+      <p class="watchlist-lookup-status" role="status" id="watchlist-lookup-status"></p>
     </form>
   </div>
 
-  {% if items|length > 0 %}
-  <div class="w-grid">
+  <div class="library-grid" id="watchlist-grid"{% if not items %} hidden{% endif %}>
     {% for item in items %}
-    <div class="w-card">
-      <div class="w-poster-wrapper">
-        <img src="{{ item.poster }}" alt="{{ item.title }}" class="w-poster" loading="lazy" onerror="this.onerror=null;this.src='https://placehold.co/500x750/0f172a/7eb5c4?text=No+Poster';" />
+    <article class="library-card watchlist-card">
+      <div class="card-poster-wrapper">
+        <img class="card-poster" src="{{ item.poster or 'https://placehold.co/500x750/0f172a/7eb5c4?text=No+Poster' }}"
+             alt="{{ item.title }}" loading="lazy"
+             onerror="this.onerror=null;this.src='https://placehold.co/500x750/0f172a/7eb5c4?text=No+Poster';">
       </div>
-      <div class="w-info">
-        <h3 class="w-title">{{ item.title }}</h3>
-        <p class="w-meta">{{ item.director }} • {{ item.p_year }}</p>
-        
-        {% if is_shared %}
-        <p class="w-added-by">> added by {{ item.added_by_name }}</p>
-        {% endif %}
-
-        <form method="post" action="/watchlist/remove" class="w-remove-form">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
-          <input type="hidden" name="item_id" value="{{ item.id }}" />
-          {% if is_shared %}
-          <input type="hidden" name="friend_id" value="{{ friend_id }}" />
-          {% endif %}
-          <button type="submit" class="w-remove-btn" onclick="return confirm('Remove from watchlist?');">[ REMOVE ]</button>
-        </form>
+      <div class="card-details">
+        <h2 class="card-title" title="{{ item.title }}">{{ item.title|upper }}</h2>
+        <p class="card-meta">{{ item.director|upper if item.director }}{% if item.director and item.p_year %} &bull; {% endif %}{{ item.p_year or '' }}</p>
+        <div class="card-footer">
+          <div class="card-date">
+            {% if item.created_at %}
+            <time datetime="{{ item.created_at }}" title="Date added">{{ item.created_at|string|truncate(10, true, '') }}</time>
+            {% endif %}
+            {% if is_shared and item.added_by_name %}
+            <span class="watchlist-added-by">Added by {{ item.added_by_name }}</span>
+            {% endif %}
+          </div>
+          {{ library_entry_actions({"id": item.id, "movie": item.title}) }}
+        </div>
       </div>
-    </div>
+    </article>
     {% endfor %}
   </div>
+  {% if items %}
+  <p class="watchlist-empty" id="watchlist-no-matches" role="status" hidden>No matches in your watchlist.</p>
   {% else %}
-  <div class="empty-state">
-    > WATCHLIST_EMPTY <br>
-    <span style="font-size: 1.1rem; opacity: 0.7;">Search above to add movies to your list.</span>
-  </div>
+  <p class="watchlist-empty">Your watchlist is empty. Choose + Add to save a movie or TV show.</p>
   {% endif %}
 </div>
 
-<script>
-  document.addEventListener('DOMContentLoaded', function() {
-    const titleInput = document.getElementById('title');
-    const autocompleteList = document.getElementById('autocomplete-list');
-    let timeout = null;
+<div class="library-entry-menu" id="library-entry-menu" popover>
+  <button type="submit" form="watchlist-remove-form" autofocus><span aria-hidden="true">&times;</span> Remove entry</button>
+</div>
 
-    titleInput.addEventListener('input', function() {
-      clearTimeout(timeout);
-      const query = this.value;
-      
-      document.getElementById('tmdb_id').value = '';
-      document.getElementById('poster_url').value = '';
-      
-      if (!query || query.length < 2) {
-        autocompleteList.innerHTML = '';
-        return;
-      }
+<form method="post" action="{{ url_for('watchlist.remove_item') }}" id="watchlist-remove-form" hidden>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="item_id">
+  {% if is_shared %}
+  <input type="hidden" name="friend_id" value="{{ friend_id }}">
+  {% endif %}
+</form>
 
-      timeout = setTimeout(() => {
-        fetch(`/search_tmdb?q=${encodeURIComponent(query)}&tv=0`) // Mostly movies for watchlist
-          .then(response => response.json())
-          .then(data => {
-            autocompleteList.innerHTML = '';
-            data.forEach(item => {
-              const div = document.createElement('div');
-              div.className = 'autocomplete-item';
-              div.innerHTML = `
-                <img src="${item.poster}" alt="Poster" />
-                <div style="flex:1">
-                  <div class="ac-title">${item.title}</div>
-                  <div class="ac-year">${item.year || 'Unknown Year'}</div>
-                </div>
-              `;
-              div.addEventListener('click', function() {
-                titleInput.value = item.title;
-                document.getElementById('year').value = item.year || '';
-                document.getElementById('tv').value = item.type === 'tv' ? '1' : '0';
-                document.getElementById('tmdb_id').value = item.id || '';
-                document.getElementById('poster_url').value = item.poster_w500 || item.poster || '';
-                autocompleteList.innerHTML = '';
-              });
-              autocompleteList.appendChild(div);
-            });
-          })
-          .catch(err => console.error("Error fetching autocomplete:", err));
-      }, 300);
-    });
+<template id="watchlist-suggestion">
+  <li>
+    <button class="watchlist-suggestion" type="button">
+      <img alt="" width="34" height="51">
+      <span><span data-title></span><small data-details></small></span>
+    </button>
+  </li>
+</template>
 
-    document.addEventListener('click', function(e) {
-      if (e.target !== titleInput && e.target !== autocompleteList && !autocompleteList.contains(e.target)) {
-        autocompleteList.innerHTML = '';
-      }
-    });
-
-    // Instant Watchlist Filter
-    const watchlistFilter = document.getElementById('watchlist-filter-input');
-    if (watchlistFilter) {
-      watchlistFilter.addEventListener('input', function() {
-        const q = this.value.toLowerCase().trim();
-        const cards = document.querySelectorAll('.w-grid .w-card');
-        let visibleCount = 0;
-        cards.forEach(card => {
-          const title = (card.querySelector('.w-title')?.textContent || '').toLowerCase();
-          const meta = (card.querySelector('.w-meta')?.textContent || '').toLowerCase();
-          const match = title.includes(q) || meta.includes(q);
-          card.style.display = match ? 'flex' : 'none';
-          if (match) visibleCount++;
-        });
-        const countEl = document.getElementById('watchlist-count');
-        if (countEl) {
-          countEl.textContent = `${visibleCount} visible`;
-        }
-      });
-    }
-  });
-</script>
-
-<script>
-  initCanvasBg({
-    canvasId: "canvas",
-    mode: "flow",
-    particleCount: 300,
-    colors: ["#3d5a6e", "#4a6d7c", "#2d4654", "#5a7d8a"],
-    curve: 1.8,
-    zoom: 0.18,
-    cellSize: 18,
-    speedRange: [0.4, 1.8],
-    trailRange: [30, 300],
-    lineWidth: 1
-  });
-</script>
-
+<script src="{{ url_for('static', filename='js/library.js', v=1) }}"></script>
+<script src="{{ url_for('static', filename='js/watchlist.js', v=2) }}" defer></script>
 {% endblock %}

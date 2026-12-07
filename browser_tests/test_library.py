@@ -554,7 +554,9 @@ def test_filtered_library_displays_movie_fields_as_text(
     expect(card_actions).to_have_count(int(not friend_view))
     expect(page.locator("#total-entries-badge")).to_have_text("(1)")
     expect(page.get_by_title("Add New Entry")).to_have_count(int(not friend_view))
+    shared_tab = navigation.get_by_role("link", name="SHARED WATCHLISTS", exact=True)
     if friend_view:
+        expect(shared_tab).to_have_count(0)
         expect(navigation).to_have_attribute("aria-label", f"{FRIEND_NAME}'s library")
         expect(page.locator("body")).to_have_class(re.compile(r"\blist_page_friend_theme\b"))
         expect(page.locator("canvas#canvas")).to_have_count(1)
@@ -563,7 +565,8 @@ def test_filtered_library_displays_movie_fields_as_text(
         expect(navigation.get_by_role("link", name="WATCHLIST")).to_have_count(0)
     else:
         expect(page.locator("canvas#canvas")).to_have_count(0)
-        expect(navigation.get_by_role("link", name="WATCHLIST")).to_have_attribute("href", "/watchlist")
+        expect(navigation.get_by_role("link", name="WATCHLIST", exact=True)).to_have_attribute("href", "/watchlist")
+        expect(shared_tab).to_have_attribute("href", "/watchlist/shared")
 
     panel = page.locator(".list_list.app-panel")
     expect(panel).to_have_css("border-top-left-radius", "0px")
@@ -575,7 +578,7 @@ def test_filtered_library_displays_movie_fields_as_text(
     search = page.get_by_role("searchbox", name="Search title, director, or year")
     filters = page.get_by_role("button", name="Filters", exact=True)
     page.locator("#total-entries-badge").evaluate('badge => badge.textContent = "(1295)"')
-    for width in (320, 358, 381, 390, 441, 621, 769, 1280, 1838):
+    for width in (320, 358, 381, 390, 441, 621, 768, 769, 1024, 1025, 1280, 1838):
         page.set_viewport_size({"width": width, "height": 720})
         bounds = page.evaluate("""() => {
             const rect = (selector) => document.querySelector(selector)?.getBoundingClientRect().toJSON();
@@ -623,7 +626,8 @@ def test_filtered_library_displays_movie_fields_as_text(
             assert 0 < add_bounds["left"] - filters_bounds["right"] <= 16
         last_control = bounds.get("add") or filters_bounds
         assert abs(last_control["right"] - bounds["toolbar"]["right"]) < 2, width
-        assert 0 < search_bounds["width"] <= 304
+        two_rows = not friend_view and width <= 768
+        assert 0 < search_bounds["width"] <= (width if two_rows else 304)
         assert bounds["fitsViewport"]
         shared_header_gutter = min(44, max(16, 0.035 * width))
         assert abs(bounds["wordmark"]["left"] - shared_header_gutter) < 1
@@ -640,22 +644,36 @@ def test_filtered_library_displays_movie_fields_as_text(
         assert len(bounds["columns"]) == expected_columns
         expected_card_width = (grid_width - gap * (expected_columns - 1)) / expected_columns
         assert abs(poster["width"] + 2 - expected_card_width) < 1
-        assert abs(tabs["y"] - search_bounds["y"]) < 2
-        assert tabs["right"] < search_bounds["left"], width
+        if two_rows:
+            assert tabs["bottom"] <= search_bounds["top"]
+            assert abs(bounds["toolbar"]["left"] - search_bounds["left"]) < 2
+        else:
+            assert abs(tabs["y"] - search_bounds["y"]) < 2
+            assert tabs["right"] < search_bounds["left"], (
+                width, [(tab["bounds"]["width"], tab["fontSize"]) for tab in bounds["tabLinks"]],
+                tabs["width"], search_bounds["width"], bounds["toolbar"]["width"]
+            )
         if width <= 600:
             tab_links = bounds["tabLinks"]
             tab_boxes = [tab["bounds"] for tab in tab_links]
-            assert abs(tab_boxes[0]["left"] - bounds["toolbar"]["left"]) < 1
+            if two_rows:
+                tab_center = (tab_boxes[0]["left"] + tab_boxes[-1]["right"]) / 2
+                toolbar_center = (bounds["toolbar"]["left"] + bounds["toolbar"]["right"]) / 2
+                assert abs(tab_center - toolbar_center) < 1
+            else:
+                assert abs(tab_boxes[0]["left"] - bounds["toolbar"]["left"]) < 1
             assert all(0 < right["left"] - left["right"] <= 6.1
                        for left, right in zip(tab_boxes, tab_boxes[1:]))
-            assert tab_boxes[-1]["right"] < search_bounds["left"]
+            if not two_rows:
+                assert tab_boxes[-1]["right"] < search_bounds["left"]
+                assert search_bounds["width"] == 30
             assert bounds["toolbar"]["top"] - bounds["panel"]["top"] <= 16
-            assert search_bounds["width"] == filters_bounds["width"] == 30
+            assert filters_bounds["width"] == 30
             assert bounds["count"]["width"] == 1
             if not friend_view:
                 assert add_bounds["width"] >= 62
             assert [[marker["content"] for marker in tab["markers"]] for tab in tab_links] == (
-                [[">", "<"]] + [["[", "]"]] * (2 if friend_view else 1)
+                [[">", "<"], ["[", "]"], ["[", "]"]]
             )
             for tab in tab_links:
                 assert all(
@@ -764,6 +782,155 @@ def test_filtered_library_displays_movie_fields_as_text(
         expect(page.locator("#total-entries-badge")).to_have_text("(1)")
         expect(row).to_have_count(0)
         expect(card).to_have_count(0)
+
+
+def test_shared_watchlists_tab_opens_directory(signed_in_page, app_url, monkeypatch):
+    page = signed_in_page
+    page.set_viewport_size({"width": 320, "height": 720})
+    partners = []
+    monkeypatch.setattr("routes.watchlist.get_shared_watchlist_partners", lambda _: partners)
+    assert page.goto(f"{app_url}/lista").ok
+
+    tab = page.get_by_role("navigation", name="Your library").get_by_role(
+        "link", name="SHARED WATCHLISTS", exact=True
+    )
+    expect(tab).to_be_visible()
+    expect(tab.locator(".library-shared-tab-short")).to_be_visible()
+    tab.click()
+    expect(page).to_have_url(f"{app_url}/watchlist/shared")
+    expect(tab).to_have_attribute("aria-current", "page")
+    expect(page.get_by_role("navigation", name="Your library")).to_have_css("justify-content", "center")
+    expect(page.get_by_role("link", name="Friends", exact=True)).to_have_attribute("href", "/friends")
+
+    partners.append({"id": 2, "username": FRIEND_NAME})
+    page.reload()
+    directory = page.get_by_role("region", name="Shared watchlists")
+    partner = directory.get_by_role("link", name=FRIEND_NAME, exact=True)
+    expect(partner).to_have_attribute("href", "/watchlist/shared/2")
+    partner.click()
+    expect(page).to_have_url(f"{app_url}/watchlist/shared/2")
+    expect(page.get_by_text(f"Shared with {FRIEND_NAME}", exact=True)).to_be_visible()
+    current_tab = page.get_by_role("link", name="SHARED WATCHLISTS", exact=True)
+    expect(current_tab).to_have_attribute("aria-current", "location")
+    current_tab.click()
+    expect(page).to_have_url(f"{app_url}/watchlist/shared")
+
+
+@pytest.mark.parametrize("shared", [False, True], ids=["personal", "shared"])
+def test_watchlist_uses_library_layout_and_controls(signed_in_page, app_url, monkeypatch, shared):
+    page = signed_in_page
+    items = [
+        {"id": 31, "title": "Arrival", "director": "Denis Villeneuve", "p_year": 2016,
+         "poster": "/static/icona1.png", "created_at": "2026-11-15T10:00:00+00:00",
+         "added_by_name": FRIEND_NAME},
+        {"id": 32, "title": "Coraline", "director": "Henry Selick", "p_year": 2009,
+         "poster": "/static/icona1.png", "created_at": "2026-11-10T10:00:00+00:00",
+         "added_by_name": "viewer"},
+    ]
+
+    def add_item(watchlist_id, user_id, title, director, year, poster):
+        items.append({"id": 33, "title": title, "director": director, "p_year": year,
+                      "poster": poster, "added_by_name": "viewer"})
+
+    def remove_item(item_id, user_id):
+        items[:] = [item for item in items if item["id"] != item_id]
+        return True
+
+    monkeypatch.setattr("routes.watchlist.get_watchlist_items", lambda _: items)
+    monkeypatch.setattr("routes.watchlist.add_to_watchlist", add_item)
+    monkeypatch.setattr("routes.watchlist.remove_from_watchlist", remove_item)
+    monkeypatch.setattr("services.tmdb_service.get_tv_details", lambda *args, **kwargs: {
+        "title": SHOW["title"], "poster": SHOW["poster"], "director": "A Director",
+    })
+
+    path = "/watchlist/shared/2" if shared else "/watchlist"
+    assert page.goto(f"{app_url}{path}").ok
+    panel = page.locator("#watchlist-panel")
+    nav = panel.get_by_role("navigation")
+    active = nav.get_by_role("link", name="SHARED WATCHLISTS" if shared else "WATCHLIST", exact=True)
+    expect(nav.get_by_role("link", name="WATCHED")).to_have_attribute("href", "/lista")
+    expect(active).to_have_attribute("aria-current", "location" if shared else "page")
+    expect(panel.locator("#total-entries-badge")).to_have_text("(2)")
+    expected_color = "rgba(26, 47, 47, 0.95)" if shared else "rgba(42, 42, 55, 0.95)"
+    expect(panel).to_have_css("background-color", expected_color)
+    grid = panel.locator(".library-grid")
+    arrival = grid.locator(".library-card").filter(has_text="ARRIVAL")
+    expect(arrival.locator(".card-meta")).to_contain_text("DENIS VILLENEUVE")
+    expect(arrival.locator("time")).to_have_text("Nov 2026")
+    if shared:
+        expect(panel.get_by_text(f"Shared with {FRIEND_NAME}", exact=True)).to_be_visible()
+        expect(arrival.get_by_text(f"Added by {FRIEND_NAME}", exact=True)).to_be_visible()
+
+    toggle = panel.get_by_role("button", name="+ ADD", exact=True)
+    for width in (320, 390, 1280):
+        page.set_viewport_size({"width": width, "height": 720})
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        active_bounds = active.bounding_box()
+        search_bounds = panel.locator(".library-toolbar .filter-search-box").bounding_box()
+        if width <= 768:
+            expect(nav).to_have_css("justify-content", "center")
+            assert active_bounds["y"] + active_bounds["height"] <= search_bounds["y"]
+        else:
+            watched_bounds = nav.get_by_role("link", name="WATCHED", exact=True).bounding_box()
+            assert abs(watched_bounds["x"] - nav.bounding_box()["x"]) < 1
+            assert active_bounds["x"] + active_bounds["width"] <= search_bounds["x"]
+        assert abs(arrival.bounding_box()["x"] - panel.locator(".library-toolbar").bounding_box()["x"]) < 2
+        expect(grid).to_have_css("column-gap", "12px" if width <= 600 else "22px")
+
+    search = panel.get_by_role("searchbox", name="Search title, director, or year")
+    search.fill("selick")
+    expect(arrival).to_be_hidden()
+    expect(panel.locator("#total-entries-badge")).to_have_text("(1)")
+    search.fill("missing")
+    expect(panel.get_by_text("No matches in your watchlist.")).to_be_visible()
+    search.fill("")
+    expect(arrival).to_be_visible()
+
+    toggle.click()
+    lookup = panel.get_by_role("searchbox", name="Find a movie or TV show to add")
+    expect(lookup).to_be_focused()
+    lookup.fill("North")
+    suggestion = panel.get_by_role("button", name="Northbound TV series")
+    expect(suggestion).to_be_visible()
+    lookup.press("ArrowDown")
+    expect(suggestion).to_be_focused()
+    suggestion.press("Enter")
+    expect(lookup).to_have_value("Northbound")
+
+    with page.expect_request(lambda request: request.method == "POST"
+                             and request.url.endswith("/watchlist/add")) as added:
+        panel.get_by_role("button", name="Save", exact=True).click()
+    data = parse_qs(added.value.post_data)
+    assert data["tmdb_id"] == [str(SHOW["id"])]
+    assert data["tv"] == ["1"]
+    assert data.get("friend_id") == (["2"] if shared else None)
+    expect(page).to_have_url(f"{app_url}{path}")
+    expect(grid.get_by_role("heading", name="NORTHBOUND")).to_be_visible()
+
+    actions = arrival.get_by_role("button", name="Actions for Arrival")
+    menu = page.locator("#library-entry-menu")
+    remove = menu.get_by_role("button", name="Remove entry")
+    for width in (320, 1280):
+        page.set_viewport_size({"width": width, "height": 720})
+        actions.click()
+        expect(remove).to_be_focused()
+        expect(menu).to_have_css("width", "160px")
+        bounds = menu.bounding_box()
+        assert 0 < bounds["x"] < bounds["x"] + bounds["width"] <= width
+        assert bounds["height"] <= 48
+        if width == 320:
+            page.keyboard.press("Escape")
+            expect(menu).to_be_hidden()
+            expect(actions).to_be_focused()
+
+    page.once("dialog", lambda dialog: dialog.accept())
+    with page.expect_request(lambda request: request.method == "POST"
+                             and request.url.endswith("/watchlist/remove")) as removed:
+        remove.click()
+    data = parse_qs(removed.value.post_data)
+    assert data["item_id"] == ["31"]
+    assert data.get("friend_id") == (["2"] if shared else None)
+    expect(arrival).to_have_count(0)
 
 
 def test_library_groups_seasons_across_pages_and_after_filtering(signed_in_page, app_url, monkeypatch):

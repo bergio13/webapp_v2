@@ -86,29 +86,6 @@
 {% endfor %}
 
 <script>
-  const libraryPosterPlaceholder = "https://placehold.co/500x750/0f172a/7eb5c4?text=No+Poster";
-
-  function libraryPosterUrl(poster) {
-    if (poster) {
-      try {
-        const url = new URL(poster, window.location.href);
-        if (url.protocol === "https:" || url.protocol === "http:") return url.href;
-      } catch {
-        // Use the placeholder when the saved poster URL is invalid.
-      }
-    }
-    return libraryPosterPlaceholder;
-  }
-
-  const libraryWatchMonths = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
-  function formatLibraryWatchDate(watchedDate) {
-    const date = new Date(watchedDate);
-    return Number.isNaN(date.getTime())
-      ? watchedDate
-      : `${libraryWatchMonths[date.getUTCMonth()]} ${date.getUTCFullYear()}`;
-  }
-
   function buildLibraryResult(movie, layout) {
     const template = document.getElementById("library-" + layout + "-result");
     const result = template.content.cloneNode(true);

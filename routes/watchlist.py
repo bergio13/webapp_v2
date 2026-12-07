@@ -6,6 +6,7 @@ from database import (
     add_to_watchlist,
     get_or_create_personal_watchlist,
     get_or_create_shared_watchlist,
+    get_shared_watchlist_partners,
     get_user_by_id,
     get_watchlist_items,
     remove_from_watchlist,
@@ -27,6 +28,17 @@ def personal_watchlist():
         items = get_watchlist_items(wl['id'])
         
     return render_template("library/watchlist.html", items=items, is_shared=False, session=session)
+
+@watchlist_bp.get("/watchlist/shared")
+@login_required
+def shared_watchlists():
+    try:
+        partners = get_shared_watchlist_partners(current_user.id)
+    except Exception:
+        current_app.logger.exception("Could not load shared watchlists")
+        return render_template("library/shared_watchlists.html", partners=None), 500
+    return render_template("library/shared_watchlists.html", partners=partners)
+
 
 @watchlist_bp.route("/watchlist/shared/<int:friend_id>", methods=["GET"])
 @login_required
