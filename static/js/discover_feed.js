@@ -761,11 +761,6 @@
     // 2. Overview state
     if (!node) {
       if (panelMode) panelMode.textContent = 'LATENT OBSERVATORY';
-      selection.append(
-        element('h2', '', 'Explore the latent space'),
-        element('p', 'discover-panel-copy',
-          'Distances reflect your real movie embeddings. Warm contours mark taste peaks around your favorites. Sweep to preview or click any film to inspect its circuit.')
-      );
       const picks = topPicks();
       if (picks.length && !stacked.matches) {
         selection.append(element('h3', 'discover-starters-heading', 'Top recommendations'));
@@ -1327,11 +1322,6 @@
     lensOn = !lensOn;
     get('lens-toggle').setAttribute('aria-pressed', String(lensOn));
     if (!lensOn) { lensNodes = null; renderSelection(); }
-    syncObservatory();
-  });
-  get('contours-toggle')?.addEventListener('click', () => {
-    contoursOn = !contoursOn;
-    get('contours-toggle').setAttribute('aria-pressed', String(contoursOn));
     syncObservatory();
   });
   get('zoom-in').addEventListener('click', () => obs?.zoom(1.45));

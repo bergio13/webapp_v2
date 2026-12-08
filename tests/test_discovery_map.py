@@ -276,7 +276,8 @@ def test_discover_page_has_shared_theme_and_accessible_controls(app_module):
     assert 'data-projection="manifold" aria-pressed="true"' in html
     assert 'data-projection="semaxis" aria-pressed="false"' in html
     assert '<canvas id="discover-map"' in html
-    assert 'id="discover-lens-toggle"' in html and 'id="discover-contours-toggle"' in html
+    assert 'id="discover-lens-toggle"' in html
+    assert 'id="discover-contours-toggle"' not in html
     assert 'id="discover-status" role="status" aria-live="polite"' in html
     assert "Films and series inspired by your favorites" not in html
     assert 'href="/discover" aria-current="page"' in html

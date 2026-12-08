@@ -70,7 +70,7 @@ function discoverPage(payload, respond, {stacked = false} = {}) {
     'fit', 'panel-mode', 'model-badge', 'semaxis-bar', 'semaxis-xneg', 'semaxis-xpos',
     'semaxis-yneg', 'semaxis-ypos', 'semaxis-apply', 'semaxis-ortho',
     'geodesic-tray', 'geodesic-title', 'geodesic-strip', 'geodesic-close',
-    'lens-toggle', 'contours-toggle'
+    'lens-toggle'
   ]) {
     const el = new Element();
     ids['discover-' + name] = el;
