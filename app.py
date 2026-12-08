@@ -6,6 +6,16 @@ correct app instance before any blueprint or request handler runs.
 """
 import os
 
+# Prevent BLAS/OpenMP from spawning host-core-count threads inside small containers
+# (e.g. Render's 0.1 vCPU / 512 MB cgroups), where thread contention causes worker timeouts.
+for _thread_env in (
+    "OPENBLAS_NUM_THREADS",
+    "OMP_NUM_THREADS",
+    "MKL_NUM_THREADS",
+    "NUMEXPR_NUM_THREADS",
+):
+    os.environ.setdefault(_thread_env, "1")
+
 from dotenv import load_dotenv
 
 # Load .env *before* any module that reads os.environ (e.g. database, config).
