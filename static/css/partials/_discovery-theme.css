@@ -1,0 +1,103 @@
+/* ==========================================================================
+   _discovery-theme.css — Kineto Latent Taste Observatory Dual Themes
+   Light: Archival Paper / Distill.pub Research Instrument
+   Dark:  Obsidian Observatory
+   ========================================================================== */
+
+body.discover-map-page {
+  --font-display: "Inter", system-ui, -apple-system, sans-serif;
+  --font-mono: "Courier New", ui-monospace, SFMono-Regular, monospace;
+  --font-terminal: "VT323", "Courier New", monospace;
+
+  /* Archival Paper Light */
+  --obs-page: #f5f3ee;
+  --obs-surface: #ffffff;
+  --obs-canvas: #fbfaf7;
+  --obs-raised: #eeebe4;
+  --obs-hover: #f0f4fb;
+  --obs-ink: #15171c;
+  --obs-text: #2e3440;
+  --obs-muted: #596270;
+  --obs-accent: #1d4ed8;
+  --obs-accent-soft: rgba(29, 78, 216, 0.10);
+  --obs-warm: #c2410c;
+  --obs-warm-soft: rgba(194, 65, 12, 0.10);
+  --obs-neg: #be123c;
+  --obs-neg-soft: rgba(190, 18, 60, 0.10);
+  --obs-border: #dcd7cc;
+  --obs-border-strong: #b9b2a4;
+  --obs-on-solid: #ffffff;
+  --obs-shadow: 0 8px 24px rgba(21, 23, 28, 0.06);
+
+  --site-header-bg: #faf9f5;
+  --site-nav-ink: var(--obs-ink);
+  --site-nav-accent: var(--obs-accent);
+
+  /* Shared token parity */
+  --vapor-page: var(--obs-page);
+  --vapor-surface: var(--obs-surface);
+  --vapor-masthead: var(--site-header-bg);
+  --vapor-raised: var(--obs-raised);
+  --vapor-tint: var(--obs-raised);
+  --vapor-hover: var(--obs-hover);
+  --vapor-ink: var(--obs-ink);
+  --vapor-text: var(--obs-text);
+  --vapor-muted: var(--obs-muted);
+  --vapor-accent: var(--obs-accent);
+  --vapor-edge: var(--obs-border);
+  --vapor-outline: var(--obs-border-strong);
+  --vapor-on-solid: var(--obs-on-solid);
+  color-scheme: light;
+}
+
+html[data-theme="dark"] body.discover-map-page {
+  /* Obsidian Observatory Dark */
+  --obs-page: #0c0f14;
+  --obs-surface: #131821;
+  --obs-canvas: #0c0f14;
+  --obs-raised: #1a212e;
+  --obs-hover: #1d293b;
+  --obs-ink: #eef2f7;
+  --obs-text: #cbd5e1;
+  --obs-muted: #8b99ad;
+  --obs-accent: #58b4ff;
+  --obs-accent-soft: rgba(88, 180, 255, 0.14);
+  --obs-warm: #f28c4b;
+  --obs-warm-soft: rgba(242, 140, 75, 0.14);
+  --obs-neg: #f47292;
+  --obs-neg-soft: rgba(244, 114, 146, 0.14);
+  --obs-border: #232d3f;
+  --obs-border-strong: #394861;
+  --obs-on-solid: #0a0f16;
+  --obs-shadow: 0 14px 36px rgba(0, 0, 0, 0.42);
+
+  --site-header-bg: #10141c;
+  --site-nav-ink: var(--obs-ink);
+  --site-nav-accent: var(--obs-accent);
+
+  --vapor-page: var(--obs-page);
+  --vapor-surface: var(--obs-surface);
+  --vapor-masthead: var(--site-header-bg);
+  --vapor-raised: var(--obs-raised);
+  --vapor-tint: var(--obs-raised);
+  --vapor-hover: var(--obs-hover);
+  --vapor-ink: var(--obs-ink);
+  --vapor-text: var(--obs-text);
+  --vapor-muted: var(--obs-muted);
+  --vapor-accent: var(--obs-accent);
+  --vapor-edge: var(--obs-border);
+  --vapor-outline: var(--obs-border-strong);
+  --vapor-on-solid: var(--obs-on-solid);
+  color-scheme: dark;
+}
+
+.discover-map-page .site-header > .site-nav-bar {
+  background: var(--site-header-bg);
+  color: var(--site-nav-ink);
+  border-bottom-color: var(--obs-border);
+}
+
+.discover-map-page .discover-main :focus-visible {
+  outline: 2px solid var(--obs-accent);
+  outline-offset: 2px;
+}

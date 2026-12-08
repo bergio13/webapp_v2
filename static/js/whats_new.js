@@ -88,7 +88,10 @@
       const seenVersion = localStorage.getItem(WHATS_NEW_KEY);
       if (seenVersion !== CURRENT_WHATS_NEW_VERSION) {
         // Show after slight delay so page transitions settle first
-        setTimeout(window.openWhatsNew, 1200);
+        const announcementTimer = setTimeout(window.openWhatsNew, 1200);
+        document.getElementById("site-menu-open")?.addEventListener("click", () => {
+          clearTimeout(announcementTimer);
+        }, { once: true });
       }
     } catch (e) {
       // Ignore storage error

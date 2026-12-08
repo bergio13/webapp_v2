@@ -193,7 +193,140 @@ def signed_in_page(page: Page, app_url):
     return page
 
 
-def test_signed_in_viewer_can_add_a_movie(signed_in_page, app_url):
+def test_fullscreen_menu_keeps_focus_and_theme_controls(signed_in_page, app_url):
+    page = signed_in_page
+    page.emulate_media(color_scheme="light", reduced_motion="reduce")
+    page.set_viewport_size({"width": 1280, "height": 720})
+    trigger = page.get_by_role("button", name="MENU", exact=True)
+    menu = page.get_by_role("dialog", name="Navigation menu")
+
+    expect(menu).to_be_hidden()
+    expect(page.get_by_role("navigation", name="Primary")).to_be_hidden()
+    expect(page.get_by_role("link", name="Kineto landing page")).to_have_attribute("href", "/")
+    page.evaluate("window.scrollTo(0, 300)")
+    scroll_before_open = page.evaluate("window.scrollY")
+    assert scroll_before_open > 0
+
+    expect(trigger).to_be_enabled()
+    trigger.press("Enter")
+    expect(page.locator("#site-menu-open")).to_have_attribute("aria-expanded", "true")
+    expect(menu.get_by_role("button", name="CLOSE", exact=True)).to_be_focused()
+    expect(menu).to_have_css("background-color", "rgb(16, 16, 17)")
+    expect(page.locator("html")).to_have_css("overflow", "hidden")
+    assert menu.bounding_box() == {"x": 0, "y": 0, "width": 1280, "height": 720}
+    assert page.evaluate("window.scrollY") == scroll_before_open
+
+    theme_toggle = menu.locator(".site-nav-bar").get_by_role("button", name="Switch to dark mode")
+    expect(theme_toggle).to_be_in_viewport(ratio=1)
+    page.keyboard.press("Shift+Tab")
+    expect(theme_toggle).to_be_focused()
+    page.keyboard.press("Tab")
+    expect(menu.get_by_role("button", name="CLOSE", exact=True)).to_be_focused()
+    page.keyboard.press("Tab")
+    home = menu.get_by_role("link", name=re.compile(r"^home$", re.I))
+    expect(home).to_be_focused()
+    expect(home).to_have_attribute("aria-current", "page")
+    expect(menu.get_by_role("link", name="Profile")).to_have_attribute("href", "/profile")
+
+    theme_toggle.click()
+    expect(page.locator("html")).to_have_attribute("data-theme", "dark")
+    expect(menu).to_have_css("background-color", "rgb(16, 16, 17)")
+    page.keyboard.press("Escape")
+    expect(menu).to_be_hidden()
+    expect(trigger).to_have_attribute("aria-expanded", "false")
+    expect(trigger).to_be_focused()
+    assert page.evaluate("window.scrollY") == scroll_before_open
+
+    page.goto(f"{app_url}/watchlist")
+    trigger.click()
+    library = menu.get_by_role("link", name="Library")
+    expect(library).to_have_attribute("aria-current", "page")
+    library.click()
+    expect(page).to_have_url(f"{app_url}/lista")
+    expect(menu).to_be_hidden()
+
+
+def test_landing_defaults_to_dark_and_honors_saved_light_theme(page: Page, app_url):
+    page.route(re.compile(r"^https://"), lambda route: route.abort())
+    page.emulate_media(color_scheme="light", reduced_motion="reduce")
+
+    page.goto(f"{app_url}/")
+    expect(page.locator("html")).to_have_attribute("data-theme", "dark")
+    expect(page.locator(".glass-gate")).to_have_css("background-color", "rgba(20, 25, 35, 0.4)")
+    expect(page.get_by_text("Private Archive", exact=True)).to_have_count(0)
+
+    page.evaluate("localStorage.setItem('kineto_theme', 'light')")
+    page.reload()
+    expect(page.locator("html")).to_have_attribute("data-theme", "light")
+    expect(page.locator(".glass-gate")).to_have_css("background-color", "rgb(252, 249, 255)")
+
+    page.evaluate("localStorage.removeItem('kineto_theme')")
+    page.reload()
+    expect(page.locator("html")).to_have_attribute("data-theme", "dark")
+
+
+def test_fullscreen_menu_fits_mobile_and_short_viewports(page: Page, app_url):
+    page.route(re.compile(r"^https://"), lambda route: route.abort())
+    page.emulate_media(reduced_motion="reduce")
+    page.set_viewport_size({"width": 320, "height": 640})
+    page.clock.install()
+    page.goto(f"{app_url}/")
+    trigger = page.get_by_role("button", name="MENU", exact=True)
+    expect(trigger).to_have_count(0)
+    page.goto(f"{app_url}/login")
+    trigger.click()
+
+    menu = page.get_by_role("dialog", name="Navigation menu")
+    theme_toggle = menu.get_by_role("button", name=re.compile(r"Switch to (light|dark) mode"))
+    expect(theme_toggle).to_be_in_viewport(ratio=1)
+    primary = menu.get_by_role("navigation", name="Primary")
+    expect(primary.get_by_role("link")).to_have_text(
+        ["Home", "Friends", "Library", "Discover", "Account"], ignore_case=True
+    )
+    assert primary.locator("a > svg").evaluate_all(
+        "icons => icons.map(icon => icon.dataset.icon)"
+    ) == ["space-station-moon-alt", "cat", "sunglasses", "space-shuttle", "alien-monster"]
+    account = primary.get_by_role("link", name="Account")
+    expect(account).to_have_attribute("href", "/login")
+    expect(account).to_have_attribute("aria-current", "page")
+    expect(account).to_be_in_viewport(ratio=1)
+    assert menu.bounding_box() == {"x": 0, "y": 0, "width": 320, "height": 640}
+
+    page.clock.run_for(1300)
+    expect(page.locator("#whats-new-overlay")).to_be_hidden()
+    menu.get_by_role("button", name="CLOSE", exact=True).click()
+    expect(menu).to_be_hidden()
+    trigger.click()
+    expect(menu).to_be_visible()
+
+    page.set_viewport_size({"width": 680, "height": 240})
+    account.focus()
+    expect(account).to_be_in_viewport(ratio=1)
+    assert menu.locator(".site-menu-scroll").evaluate("element => element.scrollTop") > 0
+    expect(theme_toggle).to_be_in_viewport(ratio=1)
+    menu.get_by_role("button", name="CLOSE", exact=True).click()
+    expect(trigger).to_be_focused()
+    trigger.click()
+    expect(primary.get_by_role("link", name="Home")).to_be_in_viewport(ratio=1)
+
+
+def test_offline_fallback_can_open_the_fullscreen_menu(browser, app_url):
+    with browser.new_context(service_workers="allow") as context:
+        context.route(re.compile(r"^https://"), lambda route: route.abort())
+        page = context.new_page()
+        page.goto(f"{app_url}/offline")
+        page.wait_for_function("navigator.serviceWorker.controller !== null")
+
+        context.set_offline(True)
+        page.goto(f"{app_url}/home")
+        expect(page.get_by_role("heading", name="Signal Interrupted")).to_be_visible()
+        page.get_by_role("button", name="MENU", exact=True).click()
+        menu = page.get_by_role("dialog", name="Navigation menu")
+        expect(menu).to_have_css("background-color", "rgb(16, 16, 17)")
+        expect(menu.get_by_role("link", name="Account")).to_be_visible()
+
+
+def test_signed_in_viewer_can_add_a_movie_and_find_it_in_discover(signed_in_page, app_url):
     page = signed_in_page
     page.set_viewport_size({"width": 390, "height": 844})
     page.goto(f"{app_url}/add_movie")
@@ -232,6 +365,7 @@ def test_signed_in_viewer_can_add_a_movie(signed_in_page, app_url):
     page.reload()
 
     page.goto(f"{app_url}/lista")
+    page.get_by_role("button", name="Filters", exact=True).click()
     page.get_by_role("button", name="Table View").click()
     movie = page.get_by_role("link", name=re.compile(r"^Arrival$", re.IGNORECASE))
     movie_row = page.get_by_role("row").filter(has=movie)
@@ -239,6 +373,22 @@ def test_signed_in_viewer_can_add_a_movie(signed_in_page, app_url):
     expect(movie_row).to_be_visible()
     expect(movie_row).to_contain_text(str(MOVIE["year"]))
     expect(movie_row).to_contain_text(MOVIE["director"].upper())
+
+    with page.expect_response(lambda response: "/api/discover/map?" in response.url) as reply:
+        page.goto(f"{app_url}/discover")
+    assert reply.value.ok
+    map_payload = reply.value.json()
+    arrival_node = next(node for node in map_payload["nodes"] if node["title"] == MOVIE["title"])
+    assert arrival_node["is_watched"] is True
+    expect(page.get_by_text("Follow your curiosity", exact=True)).to_have_count(0)
+    page.locator("#discover-search").fill(MOVIE["title"])
+    expect(page.locator("#discover-count")).to_contain_text("1 watched")
+    page.get_by_role("button", name="Recommendations", exact=True).click()
+    expect(
+        page.get_by_role("article").filter(
+            has=page.get_by_role("button", name="View Arrival details")
+        )
+    ).to_have_count(0)
 
 
 def choose_watch_title(page, query, result):
@@ -268,6 +418,7 @@ def test_tv_season_updates_preview_and_saved_library(signed_in_page, app_url, se
     title = f"{SHOW['title']}, {season_option}"
     expect(page.get_by_text(f"Saved {title}.", exact=True)).to_be_visible()
     page.goto(f"{app_url}/lista")
+    page.get_by_role("button", name="Filters", exact=True).click()
     page.get_by_role("button", name="Table View").click()
     link = page.get_by_role("link", name=title.upper(), exact=True)
     row = page.get_by_role("row").filter(has=link)
@@ -388,13 +539,14 @@ def test_filtered_library_displays_movie_fields_as_text(
     monkeypatch.setattr(
         "routes.main.get_movies_paginated", lambda *args, **kwargs: ([initial_movie], 1)
     )
-    missing_poster_movie = {
-        **movie, "id": 42, "movie": "Missing Poster", "poster": "ftp://example.invalid/poster"
-    }
+    long_title = ("Missing Poster: A Very Long Title " * 8).strip()
+    movies = [{**movie}, {
+        **movie, "id": 42, "movie": long_title, "poster": "ftp://example.invalid/poster"
+    }]
     page.route(
         "**/api/movies?*",
         lambda route: route.fulfill(json={
-            "movies": [movie, missing_poster_movie], "total_count": 2, "has_next": False
+            "movies": movies, "total_count": len(movies), "has_next": False
         }),
     )
     path = "/list/" + quote(FRIEND_NAME, safe="") if friend_view else "/lista"
@@ -404,22 +556,169 @@ def test_filtered_library_displays_movie_fields_as_text(
     initial_card = page.locator(".library-card").filter(has_text="INITIAL TITLE")
     expect(initial_card).to_be_visible()
     expect(page.locator(".table-lista1 tbody tr")).to_contain_text("INITIAL TITLE")
-    expect(initial_card.get_by_title("Remove Movie")).to_have_count(int(not friend_view))
+    card_actions = initial_card.get_by_role("button", name="Actions for Initial Title")
+    expect(card_actions).to_have_count(int(not friend_view))
+    expect(page.locator("#total-entries-badge")).to_have_text("(1)")
     expect(page.get_by_title("Add New Entry")).to_have_count(int(not friend_view))
+    shared_tab = navigation.get_by_role("link", name="SHARED WATCHLISTS", exact=True)
     if friend_view:
-        expect(page.locator(".meta-dbname")).to_have_text(f"{FRIEND_NAME.upper()}_LIST.db")
+        expect(shared_tab).to_have_count(0)
+        expect(navigation).to_have_attribute("aria-label", f"{FRIEND_NAME}'s library")
         expect(page.locator("body")).to_have_class(re.compile(r"\blist_page_friend_theme\b"))
         expect(page.locator("canvas#canvas")).to_have_count(1)
         expect(navigation.get_by_role("link", name="PROFILE")).to_have_count(1)
         expect(navigation.get_by_role("link", name="COMPARE")).to_have_count(1)
         expect(navigation.get_by_role("link", name="WATCHLIST")).to_have_count(0)
     else:
-        expect(page.locator(".meta-dbname")).to_have_text("WATCHED_LIST.db")
         expect(page.locator("canvas#canvas")).to_have_count(0)
-        expect(navigation.get_by_role("link", name="WATCHLIST")).to_have_attribute("href", "/watchlist")
+        expect(navigation.get_by_role("link", name="WATCHLIST", exact=True)).to_have_attribute("href", "/watchlist")
+        expect(shared_tab).to_have_attribute("href", "/watchlist/shared")
+
+    panel = page.locator(".list_list.app-panel")
+    expect(panel).to_have_css("border-top-left-radius", "0px")
+    expect(panel).to_have_css("border-top-right-radius", "0px")
+    panel_color = "rgba(26, 47, 47, 0.95)" if friend_view else "rgba(42, 42, 55, 0.95)"
+    expect(panel).to_have_css("background-color", panel_color)
+    expect(page.locator("#total-entries-badge")).to_have_css("color", "rgb(196, 169, 109)")
+
+    search = page.get_by_role("searchbox", name="Search title, director, or year")
+    filters = page.get_by_role("button", name="Filters", exact=True)
+    page.locator("#total-entries-badge").evaluate('badge => badge.textContent = "(1295)"')
+    for width in (320, 358, 381, 390, 441, 621, 768, 769, 1024, 1025, 1280, 1838):
+        page.set_viewport_size({"width": width, "height": 720})
+        bounds = page.evaluate("""() => {
+            const rect = (selector) => document.querySelector(selector)?.getBoundingClientRect().toJSON();
+            const grid = document.querySelector(".library-grid");
+            const gridStyle = getComputedStyle(grid);
+            return {
+                panel: rect(".list_list.app-panel"),
+                toolbar: rect(".library-toolbar"),
+                wordmark: rect(".site-header .site-wordmark"),
+                tabs: rect(".library-toolbar .cyber-deck-heading"),
+                tabLinks: Array.from(document.querySelectorAll(".library-toolbar .cyber-deck-tab"), tab => ({
+                    bounds: tab.getBoundingClientRect().toJSON(),
+                    fontSize: getComputedStyle(tab).fontSize,
+                    markers: ["::before", "::after"].map(pseudo => {
+                        const style = getComputedStyle(tab, pseudo);
+                        return {
+                            content: style.content.slice(1, -1).trim(),
+                            visible: style.display !== "none",
+                            gap: parseFloat(pseudo === "::before" ? style.marginInlineEnd : style.marginInlineStart),
+                            fontSize: style.fontSize,
+                        };
+                    }),
+                })),
+                count: rect(".library-entry-count"),
+                search: rect(".library-toolbar .filter-search-box"),
+                filters: rect("#filter-toggle-btn"),
+                add: rect(".library-toolbar .btn-add-cyber"),
+                poster: rect(".library-card img"),
+                badge: rect(".library-card .sentiment-badge"),
+                gridWidth: grid.getBoundingClientRect().width,
+                viewportWidth: document.documentElement.clientWidth,
+                columnGap: parseFloat(gridStyle.columnGap),
+                columns: gridStyle.gridTemplateColumns.split(" ").map(parseFloat),
+                fitsViewport: document.documentElement.scrollWidth <= innerWidth,
+            };
+        }""")
+        search_bounds = bounds["search"]
+        filters_bounds = bounds["filters"]
+        tabs = bounds["tabs"]
+        assert abs(filters_bounds["y"] - search_bounds["y"]) < 2
+        assert 0 < filters_bounds["left"] - search_bounds["right"] <= 16
+        if not friend_view:
+            add_bounds = bounds["add"]
+            assert abs(add_bounds["y"] - search_bounds["y"]) < 2
+            assert 0 < add_bounds["left"] - filters_bounds["right"] <= 16
+        last_control = bounds.get("add") or filters_bounds
+        assert abs(last_control["right"] - bounds["toolbar"]["right"]) < 2, width
+        two_rows = not friend_view and width <= 768
+        assert 0 < search_bounds["width"] <= (width if two_rows else 304)
+        assert bounds["fitsViewport"]
+        shared_header_gutter = min(44, max(16, 0.035 * width))
+        assert abs(bounds["wordmark"]["left"] - shared_header_gutter) < 1
+        poster = bounds["poster"]
+        assert abs(poster["left"] - bounds["toolbar"]["left"]) < 2
+        assert 7 <= bounds["badge"]["top"] - poster["top"] <= 9
+        viewport_width = bounds["viewportWidth"]
+        gutter = 10 if width <= 768 else viewport_width * 0.01
+        grid_width = viewport_width - 2 * (gutter + 1)
+        gap, min_card_width = (12, 140) if width <= 600 else (22, 200)
+        expected_columns = int((grid_width + gap) // (min_card_width + gap))
+        assert abs(bounds["gridWidth"] - grid_width) < 1
+        assert bounds["columnGap"] == gap
+        assert len(bounds["columns"]) == expected_columns
+        expected_card_width = (grid_width - gap * (expected_columns - 1)) / expected_columns
+        assert abs(poster["width"] + 2 - expected_card_width) < 1
+        if two_rows:
+            assert tabs["bottom"] <= search_bounds["top"]
+            assert abs(bounds["toolbar"]["left"] - search_bounds["left"]) < 2
+        else:
+            assert abs(tabs["y"] - search_bounds["y"]) < 2
+            assert tabs["right"] < search_bounds["left"], (
+                width, [(tab["bounds"]["width"], tab["fontSize"]) for tab in bounds["tabLinks"]],
+                tabs["width"], search_bounds["width"], bounds["toolbar"]["width"]
+            )
+        if width <= 600:
+            tab_links = bounds["tabLinks"]
+            tab_boxes = [tab["bounds"] for tab in tab_links]
+            if two_rows:
+                tab_center = (tab_boxes[0]["left"] + tab_boxes[-1]["right"]) / 2
+                toolbar_center = (bounds["toolbar"]["left"] + bounds["toolbar"]["right"]) / 2
+                assert abs(tab_center - toolbar_center) < 1
+            else:
+                assert abs(tab_boxes[0]["left"] - bounds["toolbar"]["left"]) < 1
+            assert all(0 < right["left"] - left["right"] <= 6.1
+                       for left, right in zip(tab_boxes, tab_boxes[1:]))
+            if not two_rows:
+                assert tab_boxes[-1]["right"] < search_bounds["left"]
+                assert search_bounds["width"] == 30
+            assert bounds["toolbar"]["top"] - bounds["panel"]["top"] <= 16
+            assert filters_bounds["width"] == 30
+            assert bounds["count"]["width"] == 1
+            if not friend_view:
+                assert add_bounds["width"] >= 62
+            assert [[marker["content"] for marker in tab["markers"]] for tab in tab_links] == (
+                [[">", "<"], ["[", "]"], ["[", "]"]]
+            )
+            for tab in tab_links:
+                assert all(
+                    marker["visible"] and 4 <= marker["gap"] <= 5
+                    and marker["fontSize"] == tab["fontSize"]
+                    for marker in tab["markers"]
+                )
+            assert 30 <= poster["top"] - search_bounds["bottom"] <= 38
+
+    page.set_viewport_size({"width": 320, "height": 720})
+    expect(page.locator(".library-filter-glyph")).to_be_visible()
+    watched_tab = navigation.get_by_role("link", name=re.compile("WATCHED"))
+    expect(watched_tab).to_have_css("font-family", re.compile("VT323"))
+    expect(watched_tab).to_have_css("font-size", "15.5px")
+    if not friend_view:
+        add_link = page.get_by_role("link", name="+ ADD", exact=True)
+        expect(add_link).to_be_visible()
+        expect(add_link).to_have_css("font-family", re.compile("VT323"))
+        expect(add_link).to_have_css("font-size", "15px")
+        expect(add_link.locator(".library-add-bracket").first).to_be_visible()
+        expect(add_link.locator(".library-add-bracket").last).to_be_visible()
+    search_box = page.locator(".library-toolbar .filter-search-box")
+    search_box.click()
+    expect(search).to_be_focused()
+    assert search_box.bounding_box()["width"] >= 160
+    search.press("Tab")
+    expect(filters).to_be_focused()
+    page.set_viewport_size({"width": 1280, "height": 720})
+
+    if not friend_view:
+        expect(card_actions).to_have_css("opacity", "1")
+        card_actions.press("Enter")
+        expect(page.get_by_role("button", name="Remove entry")).to_be_focused()
+        page.keyboard.press("Escape")
+        expect(page.get_by_role("button", name="Remove entry")).to_be_hidden()
+        expect(card_actions).to_be_focused()
 
     with page.expect_request(lambda request: "/api/movies?" in request.url) as request:
-        page.locator("#movie-search-input").fill("Trip")
+        search.fill("Trip")
     params = parse_qs(urlsplit(request.value.url).query)
     assert params["search"] == ["Trip"]
     assert params.get("username") == ([FRIEND_NAME] if friend_view else None)
@@ -428,32 +727,337 @@ def test_filtered_library_displays_movie_fields_as_text(
     card = page.locator(".library-card").filter(has_text=title)
     expect(card.locator(".card-title")).to_have_text(title)
     expect(card.locator(".card-meta")).to_contain_text(RESULT_DIRECTOR.upper())
+    for selector in (".card-title", ".card-meta", ".card-date"):
+        expect(card.locator(selector)).to_have_css("font-family", re.compile("VT323"))
+    expect(card.locator(".card-footer")).to_have_css("border-top-width", "1px")
+    expect(card.locator(".card-date")).to_have_text("Jan 2026")
     expect(card.locator("img")).to_have_attribute("alt", RESULT_TITLE)
     expect(card.locator("img")).to_have_attribute("src", app_url + "/static/icona1.png")
-    missing_poster = page.locator(".library-card").filter(has_text="MISSING POSTER").locator("img")
-    expect(missing_poster).to_have_attribute("src", re.compile(r"^https://placehold\.co/"))
-    expect(card.get_by_title("Masterpiece")).to_be_visible()
+    long_card = page.locator(".library-card").filter(has_text="MISSING POSTER")
+    expect(long_card.locator("img")).to_have_attribute("src", re.compile(r"^https://placehold\.co/"))
+    long_card_title = long_card.locator(".card-title")
+    expect(long_card_title).to_have_attribute("title", long_title)
+    expect(long_card_title).to_have_css("-webkit-line-clamp", "2")
+    assert long_card_title.evaluate("(element) => element.scrollHeight > element.clientHeight")
+    badge = card.get_by_title("Masterpiece")
+    expect(badge).to_be_visible()
+    expect(badge).to_have_text("")
+    expect(badge).to_have_css("background-color", "rgba(13, 22, 33, 0.85)")
+    expect(page.locator("#total-entries-badge")).to_have_text("(2)")
     expect(card.get_by_title("Cinema")).to_have_count(1)
     expect(card.get_by_title("Rewatch")).to_have_count(1)
     href = card.locator(".card-title").get_attribute("href")
     assert parse_qs(urlsplit(href).query)["title"] == [RESULT_TITLE]
 
+    filters.click()
+    expect(filters).to_have_attribute("aria-expanded", "true")
+    expect(page.get_by_label("Sort", exact=True)).to_be_visible()
     page.get_by_role("button", name="Table View").click()
+    filters.click()
     row = page.get_by_role("row").filter(has_text=title)
     expect(row.get_by_role("link", name=title, exact=True)).to_be_visible()
     expect(row).to_contain_text(RESULT_DIRECTOR.upper())
     expect(row.get_by_title("Masterpiece")).to_be_visible()
 
+    actions = row.get_by_role("button", name=f"Actions for {RESULT_TITLE}", exact=True)
     if friend_view:
-        expect(row.get_by_role("button", name="X", exact=True)).to_have_count(0)
+        expect(actions).to_have_count(0)
     else:
-        page.route("**/remove_movie", lambda route: route.fulfill(json={"success": True}))
+        def remove_movie(route):
+            movies[:] = [item for item in movies if item["id"] != 41]
+            route.fulfill(json={"success": True})
+
+        page.route("**/remove_movie", remove_movie)
+        remove_entry = page.get_by_role("button", name="Remove entry")
+
+        actions.click()
+        expect(remove_entry).to_be_visible()
+        page.once("dialog", lambda dialog: dialog.dismiss())
+        remove_entry.click()
+        expect(remove_entry).to_be_hidden()
+        expect(row).to_be_visible()
+        assert len(movies) == 2
+
+        actions.click()
+        expect(remove_entry).to_be_visible()
         page.once("dialog", lambda dialog: dialog.accept())
         with page.expect_request(lambda request: request.url.endswith("/remove_movie")) as removal:
-            row.get_by_role("button", name="X", exact=True).click()
+            remove_entry.click()
         assert removal.value.post_data_json == {"movie_id": 41}
         assert removal.value.headers["x-csrftoken"]
+        expect(page.locator("#total-entries-badge")).to_have_text("(1)")
         expect(row).to_have_count(0)
+        expect(card).to_have_count(0)
+
+
+def test_shared_watchlists_tab_opens_directory(signed_in_page, app_url, monkeypatch):
+    page = signed_in_page
+    page.set_viewport_size({"width": 320, "height": 720})
+    partners = []
+    monkeypatch.setattr("routes.watchlist.get_shared_watchlist_partners", lambda _: partners)
+    assert page.goto(f"{app_url}/lista").ok
+
+    tab = page.get_by_role("navigation", name="Your library").get_by_role(
+        "link", name="SHARED WATCHLISTS", exact=True
+    )
+    expect(tab).to_be_visible()
+    expect(tab.locator(".library-shared-tab-short")).to_be_visible()
+    tab.click()
+    expect(page).to_have_url(f"{app_url}/watchlist/shared")
+    expect(tab).to_have_attribute("aria-current", "page")
+    expect(page.get_by_role("navigation", name="Your library")).to_have_css("justify-content", "center")
+    expect(page.get_by_role("link", name="Friends", exact=True)).to_have_attribute("href", "/friends")
+
+    partners.append({"id": 2, "username": FRIEND_NAME})
+    page.reload()
+    directory = page.get_by_role("region", name="Shared watchlists")
+    partner = directory.get_by_role("link", name=FRIEND_NAME, exact=True)
+    expect(partner).to_have_attribute("href", "/watchlist/shared/2")
+    partner.click()
+    expect(page).to_have_url(f"{app_url}/watchlist/shared/2")
+    expect(page.get_by_text(f"Shared with {FRIEND_NAME}", exact=True)).to_be_visible()
+    current_tab = page.get_by_role("link", name="SHARED WATCHLISTS", exact=True)
+    expect(current_tab).to_have_attribute("aria-current", "location")
+    current_tab.click()
+    expect(page).to_have_url(f"{app_url}/watchlist/shared")
+
+
+@pytest.mark.parametrize("shared", [False, True], ids=["personal", "shared"])
+def test_watchlist_uses_library_layout_and_controls(signed_in_page, app_url, monkeypatch, shared):
+    page = signed_in_page
+    items = [
+        {"id": 31, "title": "Arrival", "director": "Denis Villeneuve", "p_year": 2016,
+         "poster": "/static/icona1.png", "created_at": "2026-11-15T10:00:00+00:00",
+         "added_by_name": FRIEND_NAME},
+        {"id": 32, "title": "Coraline", "director": "Henry Selick", "p_year": 2009,
+         "poster": "/static/icona1.png", "created_at": "2026-11-10T10:00:00+00:00",
+         "added_by_name": "viewer"},
+    ]
+
+    def add_item(watchlist_id, user_id, title, director, year, poster):
+        items.append({"id": 33, "title": title, "director": director, "p_year": year,
+                      "poster": poster, "added_by_name": "viewer"})
+
+    def remove_item(item_id, user_id):
+        items[:] = [item for item in items if item["id"] != item_id]
+        return True
+
+    monkeypatch.setattr("routes.watchlist.get_watchlist_items", lambda _: items)
+    monkeypatch.setattr("routes.watchlist.add_to_watchlist", add_item)
+    monkeypatch.setattr("routes.watchlist.remove_from_watchlist", remove_item)
+    monkeypatch.setattr("services.tmdb_service.get_tv_details", lambda *args, **kwargs: {
+        "title": SHOW["title"], "poster": SHOW["poster"], "director": "A Director",
+    })
+
+    path = "/watchlist/shared/2" if shared else "/watchlist"
+    assert page.goto(f"{app_url}{path}").ok
+    panel = page.locator("#watchlist-panel")
+    nav = panel.get_by_role("navigation")
+    active = nav.get_by_role("link", name="SHARED WATCHLISTS" if shared else "WATCHLIST", exact=True)
+    expect(nav.get_by_role("link", name="WATCHED")).to_have_attribute("href", "/lista")
+    expect(active).to_have_attribute("aria-current", "location" if shared else "page")
+    expect(panel.locator("#total-entries-badge")).to_have_text("(2)")
+    expected_color = "rgba(26, 47, 47, 0.95)" if shared else "rgba(42, 42, 55, 0.95)"
+    expect(panel).to_have_css("background-color", expected_color)
+    grid = panel.locator(".library-grid")
+    arrival = grid.locator(".library-card").filter(has_text="ARRIVAL")
+    expect(arrival.locator(".card-meta")).to_contain_text("DENIS VILLENEUVE")
+    expect(arrival.locator("time")).to_have_text("Nov 2026")
+    if shared:
+        expect(panel.get_by_text(f"Shared with {FRIEND_NAME}", exact=True)).to_be_visible()
+        expect(arrival.get_by_text(f"Added by {FRIEND_NAME}", exact=True)).to_be_visible()
+
+    toggle = panel.get_by_role("button", name="+ ADD", exact=True)
+    for width in (320, 390, 1280):
+        page.set_viewport_size({"width": width, "height": 720})
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        active_bounds = active.bounding_box()
+        search_bounds = panel.locator(".library-toolbar .filter-search-box").bounding_box()
+        if width <= 768:
+            expect(nav).to_have_css("justify-content", "center")
+            assert active_bounds["y"] + active_bounds["height"] <= search_bounds["y"]
+        else:
+            watched_bounds = nav.get_by_role("link", name="WATCHED", exact=True).bounding_box()
+            assert abs(watched_bounds["x"] - nav.bounding_box()["x"]) < 1
+            assert active_bounds["x"] + active_bounds["width"] <= search_bounds["x"]
+        assert abs(arrival.bounding_box()["x"] - panel.locator(".library-toolbar").bounding_box()["x"]) < 2
+        expect(grid).to_have_css("column-gap", "12px" if width <= 600 else "22px")
+
+    search = panel.get_by_role("searchbox", name="Search title, director, or year")
+    search.fill("selick")
+    expect(arrival).to_be_hidden()
+    expect(panel.locator("#total-entries-badge")).to_have_text("(1)")
+    search.fill("missing")
+    expect(panel.get_by_text("No matches in your watchlist.")).to_be_visible()
+    search.fill("")
+    expect(arrival).to_be_visible()
+
+    toggle.click()
+    lookup = panel.get_by_role("searchbox", name="Find a movie or TV show to add")
+    expect(lookup).to_be_focused()
+    lookup.fill("North")
+    suggestion = panel.get_by_role("button", name="Northbound TV series")
+    expect(suggestion).to_be_visible()
+    lookup.press("ArrowDown")
+    expect(suggestion).to_be_focused()
+    suggestion.press("Enter")
+    expect(lookup).to_have_value("Northbound")
+
+    with page.expect_request(lambda request: request.method == "POST"
+                             and request.url.endswith("/watchlist/add")) as added:
+        panel.get_by_role("button", name="Save", exact=True).click()
+    data = parse_qs(added.value.post_data)
+    assert data["tmdb_id"] == [str(SHOW["id"])]
+    assert data["tv"] == ["1"]
+    assert data.get("friend_id") == (["2"] if shared else None)
+    expect(page).to_have_url(f"{app_url}{path}")
+    expect(grid.get_by_role("heading", name="NORTHBOUND")).to_be_visible()
+
+    actions = arrival.get_by_role("button", name="Actions for Arrival")
+    menu = page.locator("#library-entry-menu")
+    remove = menu.get_by_role("button", name="Remove entry")
+    for width in (320, 1280):
+        page.set_viewport_size({"width": width, "height": 720})
+        actions.click()
+        expect(remove).to_be_focused()
+        expect(menu).to_have_css("width", "160px")
+        bounds = menu.bounding_box()
+        assert 0 < bounds["x"] < bounds["x"] + bounds["width"] <= width
+        assert bounds["height"] <= 48
+        if width == 320:
+            page.keyboard.press("Escape")
+            expect(menu).to_be_hidden()
+            expect(actions).to_be_focused()
+
+    page.once("dialog", lambda dialog: dialog.accept())
+    with page.expect_request(lambda request: request.method == "POST"
+                             and request.url.endswith("/watchlist/remove")) as removed:
+        remove.click()
+    data = parse_qs(removed.value.post_data)
+    assert data["item_id"] == ["31"]
+    assert data.get("friend_id") == (["2"] if shared else None)
+    expect(arrival).to_have_count(0)
+
+
+def test_library_groups_seasons_across_pages_and_after_filtering(signed_in_page, app_url, monkeypatch):
+    page = signed_in_page
+    page.set_viewport_size({"width": 390, "height": 720})
+
+    def entry(entry_id, title, *, tv=1, **fields):
+        return {
+            "id": entry_id, "movie": title, "director": "A Director", "genre": "Drama",
+            "p_year": 2018, "v_date": date(2026, 1, 15), "rating": 4,
+            "rewatch": 0, "tv_show": tv, "cinema": 0, "poster": "/static/icona1.png", **fields,
+        }
+
+    movies = [
+        entry(1, "Northbound, The Crossing", tmdb_id=202, season=2),
+        entry(2, "Northbound, The Crossing", rewatch=1, tmdb_id=202),
+        entry(3, "Northbound, Season 1", tv=0),
+        entry(4, "One Season, Season 1"),
+        entry(5, "Older Series, Season 1"),
+        entry(6, "Older Series, The Return", director="Another Director"),
+        *[entry(i, f"Film {i}", tv=0) for i in range(7, 51)],
+        entry(51, "Northbound (Season 1)", tmdb_id=202),
+        entry(52, "Northbound, Season 3", tmdb_id=202, v_date=date(2026, 4, 4)),
+        entry(53, "Northbound, Season 1", tmdb_id=301),
+    ]
+
+    def get_movies(user_id, page, limit, search=None, media_type=None, **kwargs):
+        matching = [
+            movie for movie in movies
+            if (not search or search.lower() in movie["movie"].lower())
+            and (media_type != "tv" or movie["tv_show"])
+        ]
+        return matching[(page - 1) * limit:page * limit], len(matching)
+
+    season_catalogs = {
+        202: [(0, "Specials", "2017"), (1, "Season 1", "2018"), (2, "The Crossing", "2021"),
+              (3, "Season 3", "2023"), (4, "Season 4", "2025")],
+        501: [(1, "Season 1", "2018"), (2, "The Return", "2022"), (3, "Season 3", "2024")],
+    }
+
+    def get_seasons(series_id):
+        return {"seasons": [
+            {"number": number, "name": name, "year": year}
+            for number, name, year in season_catalogs[series_id]
+        ]}
+
+    def search_titles(title, **kwargs):
+        assert title == "Older Series"
+        return [
+            {"id": 502, "title": title, "year": "2021", "type": "tv"},
+            {"id": 501, "title": title, "year": "2018", "type": "tv"},
+        ]
+
+    monkeypatch.setattr("routes.main.get_movies_paginated", get_movies)
+    monkeypatch.setattr("services.tmdb_service.get_tv_series_seasons", get_seasons)
+    monkeypatch.setattr("services.tmdb_service.search_titles", search_titles)
+    assert page.goto(f"{app_url}/lista").ok
+
+    grid = page.locator("#library-grid")
+    tab = grid.get_by_role("button", name="3 seasons of Northbound")
+    expect(tab).to_be_visible()
+    expect(tab).to_have_text("3 SEASONS")
+    expect(grid.get_by_role("link", name="NORTHBOUND", exact=True)).to_have_count(1)
+    expect(grid.get_by_role("link", name="ONE SEASON, SEASON 1")).to_be_visible()
+    expect(grid.get_by_role("button", name="2 seasons of Older Series")).to_be_visible()
+
+    stack = grid.locator('.library-season-stack[data-entry-id="1"]')
+    film = grid.locator('.library-card[data-entry-id="3"]')
+    expect(stack.locator(".card-meta")).to_have_text("A DIRECTOR \u2022 2018\u20132023")
+    expect(stack.locator(".card-footer")).to_contain_text("Last watched")
+    expect(stack.locator("time")).to_have_text("Apr 2026")
+    expect(stack.locator("time")).to_have_attribute("datetime", "2026-04-04")
+    expect(stack.locator("[data-entry-actions]")).to_have_count(0)
+    expect(grid.locator('[data-entry-id="5"] .card-meta')).to_have_text("2018\u20132022")
+    for width in (390, 1280):
+        page.set_viewport_size({"width": width, "height": 720})
+        stack_bounds = stack.bounding_box()
+        film_bounds = film.bounding_box()
+        stack_title = stack.locator(".card-title").bounding_box()
+        film_title = film.locator(".card-title").bounding_box()
+        assert abs(stack_bounds["y"] - film_bounds["y"]) <= 1
+        assert abs(stack_title["y"] - film_title["y"]) <= 1
+        assert abs(stack_bounds["height"] - film_bounds["height"]) <= 1
+
+    page.set_viewport_size({"width": 390, "height": 720})
+    tab.press("Enter")
+    dialog = page.get_by_role("dialog", name="Northbound")
+    expect(dialog.get_by_role("button", name="Close")).to_be_focused()
+    expect(dialog.locator(".card-title")).to_have_text([
+        "NORTHBOUND (SEASON 1)", "NORTHBOUND, THE CROSSING",
+        "NORTHBOUND, THE CROSSING", "NORTHBOUND, SEASON 3",
+    ])
+    assert dialog.bounding_box()["width"] <= 390
+    dialog.get_by_role("button", name="Actions for Northbound, Season 3").click()
+    expect(dialog.get_by_role("button", name="Remove entry")).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(dialog.get_by_role("button", name="Remove entry")).to_be_hidden()
+    page.keyboard.press("Escape")
+    expect(dialog).to_be_hidden()
+    expect(tab).to_be_focused()
+
+    page.locator("#infinite-scroll-sensor").scroll_into_view_if_needed()
+    expect(page.locator(".table-lista1 tbody tr")).to_have_count(len(movies))
+    expect(grid.locator(".library-card")).to_have_count(len(movies) - 4)
+    expect(tab).to_have_count(1)
+
+    search = page.get_by_role("searchbox", name="Search title, director, or year")
+    search.fill("Northbound")
+    expect(grid.locator(".library-card")).to_have_count(3)
+    expect(tab).to_be_visible()
+    expect(stack.locator("time")).to_have_text("Apr 2026")
+    expect(page.locator("#total-entries-badge")).to_have_text("(6)")
+
+    search.fill("Northbound,")
+    expect(grid.get_by_role("button", name="2 seasons of Northbound")).to_be_visible()
+    expect(stack.locator(".card-meta")).to_have_text("A DIRECTOR \u2022 2021\u20132023")
+
+    search.fill("The Crossing")
+    expect(grid.locator(".library-card")).to_have_count(2)
+    expect(tab).to_have_count(0)
+    expect(page.locator("#total-entries-badge")).to_have_text("(2)")
 
 
 def test_friend_search_renders_names_and_search_terms_as_text(signed_in_page, app_url):

@@ -1,18 +1,18 @@
 /** Kineto service worker. Cache the offline page and public assets. */
 
-const CACHE_NAME_STATIC = "kineto-static-v1.0.1";
+const CACHE_NAME_STATIC = "kineto-static-v1.0.4";
 const CACHE_NAME_IMAGES = "kineto-images-v1.0.1";
 const OFFLINE_URL = new URL("/offline", self.location.origin).href;
 
 const PRECACHE_ASSETS = [
   "/manifest.json",
-  "/static/css/style.css?v=5.6",
-  "/static/css/partials/_tokens.css",
-  "/static/css/partials/_base.css",
-  "/static/css/partials/_nav.css",
-  "/static/css/partials/_components.css",
-  "/static/css/partials/_pages.css",
-  "/static/css/partials/_analytics.css",
+  "/static/css/style.css?v=5.18",
+  "/static/css/partials/_tokens.css?v=5.8",
+  "/static/css/partials/_base.css?v=5.15",
+  "/static/css/partials/_nav.css?v=5.14",
+  "/static/css/partials/_components.css?v=5.16",
+  "/static/css/partials/_pages.css?v=5.9",
+  "/static/css/partials/_analytics.css?v=5.15",
   "/static/css/partials/_themes.css",
   "/static/icons/icon-192x192.png",
   "/static/icons/icon-512x512.png",
@@ -20,6 +20,9 @@ const PRECACHE_ASSETS = [
   "/static/icons/favicon-32x32.png",
   "/static/icons/favicon-16x16.png",
   "/static/js/movie_drawer.js",
+  "/static/js/site_menu.js?v=1",
+  "/static/js/whats_new.js?v=2",
+  "/static/js/theme.js?v=6",
   "/static/icona1.png?v=2"
 ];
 

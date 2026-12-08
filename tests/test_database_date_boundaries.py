@@ -1,4 +1,4 @@
-from datetime import datetime as RealDateTime
+from datetime import date, datetime as RealDateTime
 from types import SimpleNamespace
 
 
@@ -80,3 +80,15 @@ def test_get_highest_rating_handles_january_rollover(monkeypatch):
 
     assert ("v_date", "2025-12-01") in fake_client.last_query.gte_calls
     assert ("v_date", "2026-02-01") in fake_client.last_query.lt_calls
+
+
+def test_get_recent_movies_includes_thirty_calendar_days_across_new_year(monkeypatch):
+    import database
+
+    fake_client = RecordingClient()
+    monkeypatch.setattr(database, "client", fake_client)
+
+    database.get_recent_movies(parent_id=1, today=date(2027, 1, 1))
+
+    assert fake_client.last_query.gte_calls == [("v_date", "2026-12-03")]
+    assert fake_client.last_query.lt_calls == [("v_date", "2027-01-02")]

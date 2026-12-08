@@ -39,8 +39,8 @@ jobs:
           for file in static/js/*.js; do
             node --check "$file" || exit 1
           done
-      - name: Run service worker tests
-        run: node --test tests/service_worker.test.cjs
+      - name: Run JavaScript tests
+        run: node --test tests/*.test.cjs
       - name: Install Chromium
         run: python -m playwright install --with-deps chromium
       - name: Run browser smoke test

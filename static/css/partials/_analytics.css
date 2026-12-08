@@ -15,7 +15,7 @@
   --app-analytics-tab-bg: rgba(13, 20, 32, 0.78);
   --app-analytics-tab-shadow: 0 14px 30px rgba(0, 0, 0, 0.26);
   min-height: calc(100vh - 1rem);
-  padding-bottom: calc(var(--layout-mobile-bottom-nav) + 1.2rem);
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 1.2rem);
   overflow-x: clip;
 }
 

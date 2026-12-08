@@ -1,6 +1,12 @@
 {% extends "base.html" %}
 {% block title %}Kineto | Archive{% endblock %}
+{% block html_attributes %} data-theme="dark"{% endblock %}
+{% block head %}
+{{ super() }}
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@900&amp;display=swap">
+{% endblock %}
 {% block body_class %} landing-private-lounge{% endblock %}
+{% block site_navigation %}{% endblock %}
 {% block content %}
 
 <canvas class="canvas_landing" id="canvas"></canvas>
@@ -8,11 +14,10 @@
 <main class="lounge-container" id="parallax-target">
   <div class="glass-gate">
     <h1 class="lounge-title">KINETO</h1>
-    <p class="lounge-subtitle">Private Archive</p>
 
     <div class="gate-actions" aria-label="Private access actions">
       <a href="/login" class="gate-link">Enter</a>
-      <span class="divider">/</span>
+      <span class="divider" aria-hidden="true">/</span>
       <a href="/register" class="gate-link">Join</a>
     </div>
   </div>

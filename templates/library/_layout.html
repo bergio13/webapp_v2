@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+
+{% block head %}
+  {{ super() }}
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/library.css', v=3) }}">
+{% endblock %}

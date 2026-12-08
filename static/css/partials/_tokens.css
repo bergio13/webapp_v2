@@ -32,8 +32,6 @@
 
   /* --- Layout --- */
   --transition-speed: 300ms;
-  --layout-sidebar-offset: 5rem;
-  --layout-mobile-bottom-nav: 5rem;
   --layout-mobile-gutter: 0.75rem;
 
   /* --- Theme accent --- */

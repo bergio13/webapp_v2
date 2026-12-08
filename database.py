@@ -1,7 +1,6 @@
 import os
-import math
 import logging
-from datetime import datetime
+from datetime import datetime, timedelta
 from supabase import create_client, Client
 from dotenv import load_dotenv
 
@@ -18,6 +17,34 @@ if not SUPABASE_URL or not SUPABASE_KEY:
     raise RuntimeError("Missing Supabase configuration: set SUPABASEURL and SUPABASEKEY.")
 
 client: Client = create_client(SUPABASE_URL, SUPABASE_KEY)
+
+
+_recommendation_client_cache = {"key": None, "client": None}
+
+
+def _recommendation_client():
+    service_key = os.environ.get("SUPABASE_SERVICE_ROLE_KEY")
+    if not service_key:
+        return client
+    if _recommendation_client_cache["key"] != service_key or _recommendation_client_cache["client"] is None:
+        _recommendation_client_cache["key"] = service_key
+        _recommendation_client_cache["client"] = create_client(SUPABASE_URL, service_key)
+    return _recommendation_client_cache["client"]
+
+
+def get_recommendation_state():
+    result = (
+        _recommendation_client()
+        .table("recommendation_state")
+        .select("active_path")
+        .eq("id", 1)
+        .execute()
+    )
+    return (result.data or [None])[0]
+
+
+def download_recommendation_snapshot(path):
+    return _recommendation_client().storage.from_("recommendation-snapshots").download(path)
 
 #############################################
 ######## USERS ##############################
@@ -122,29 +149,51 @@ def insert_movies(title, director, genre, p_year, v_date, rating, rewatch, tv_sh
         raise
 
 def get_movies(parent_id):
+    """Load the account's watched titles, including records beyond the API's default page."""
     try:
         from utils import format_display_title
-        data = client.table('lista').select('*').eq("parent_id", parent_id).execute()
-        lista_dicts = []
-        for row in data.data:
-            movie_dict = {
-                "id": row['lista_id'],
-                "movie": format_display_title(row['movie']),
-                "director": row['director'],
-                "genre": row['genre'],
-                "p_year": row['p_year'],
-                "v_date": datetime.strptime(row['v_date'], "%Y-%m-%d").date() if isinstance(row['v_date'], str) else row['v_date'],
-                "rating": row['rating'],
-                "rewatch": _normalize_flag(row.get('rewatch')),
-                "tv_show": _normalize_flag(row.get('tv_show')),
-                "poster": row['poster'],
-                "cinema": _normalize_flag(row.get('cinema'))
-            }
-            lista_dicts.append(movie_dict)
-        return lista_dicts
+
+        movies = []
+        page_size, offset = 500, 0
+        while True:
+            rows = (
+                client.table("lista")
+                .select("*")
+                .eq("parent_id", parent_id)
+                .order("lista_id")
+                .range(offset, offset + page_size - 1)
+                .execute()
+            ).data or []
+            for row in rows:
+                watched_on = row.get("v_date")
+                if isinstance(watched_on, str):
+                    try:
+                        watched_on = datetime.strptime(watched_on.strip()[:10], "%Y-%m-%d").date()
+                    except ValueError:
+                        watched_on = None
+                movie = {
+                    "id": row["lista_id"],
+                    "movie": format_display_title(row.get("movie")),
+                    "director": row.get("director"),
+                    "genre": row.get("genre"),
+                    "p_year": row.get("p_year"),
+                    "v_date": watched_on,
+                    "rating": row.get("rating"),
+                    "rewatch": _normalize_flag(row.get("rewatch")),
+                    "tv_show": _normalize_flag(row.get("tv_show")),
+                    "poster": row.get("poster"),
+                    "cinema": _normalize_flag(row.get("cinema")),
+                }
+                if row.get("tmdb_id"):
+                    movie["tmdb_id"] = row["tmdb_id"]
+                movies.append(movie)
+            if len(rows) < page_size:
+                return movies
+            offset += len(rows)
     except Exception as e:
         logger.error(f"Error fetching movies for {parent_id}: {e}")
         return []
+
 
 def get_movies_paginated(parent_id, order_column='v_date', desc=True, page=1, limit=50, search=None, rating=None, media_type=None, cinema=None, rewatch=None, year=None):
     start_index = (page - 1) * limit
@@ -196,7 +245,9 @@ def get_movies_paginated(parent_id, order_column='v_date', desc=True, page=1, li
                 "rewatch": _normalize_flag(row.get('rewatch')),
                 "tv_show": _normalize_flag(row.get('tv_show')),
                 "poster": row['poster'],
-                "cinema": _normalize_flag(row.get('cinema'))
+                "cinema": _normalize_flag(row.get('cinema')),
+                "season": row.get("season"),
+                "tmdb_id": row.get("tmdb_id"),
             }
             lista_dicts.append(movie_dict)
             
@@ -237,6 +288,41 @@ def get_monthly_movies(parent_id, month):
     except Exception as e:
         logger.error(f"Error fetching monthly movies: {e}")
         return []
+
+def get_recent_movies(parent_id, today):
+    """Return the user's logs from today and the previous 29 calendar dates."""
+    from utils import format_display_title
+
+    start = today - timedelta(days=29)
+    end = today + timedelta(days=1)
+    response = (
+        client.table("lista")
+        .select("*")
+        .eq("parent_id", parent_id)
+        .gte("v_date", start.isoformat())
+        .lt("v_date", end.isoformat())
+        .order("v_date", desc=True)
+        .order("lista_id", desc=True)
+        .execute()
+    )
+    return [
+        {
+            "id": row["lista_id"],
+            "movie": format_display_title(row["movie"]),
+            "source_title": row["movie"],
+            "director": row["director"],
+            "p_year": row["p_year"],
+            "rating": row["rating"],
+            "rewatch": _normalize_flag(row.get("rewatch")),
+            "tv_show": _normalize_flag(row.get("tv_show")),
+            "poster": row["poster"],
+            "cinema": _normalize_flag(row.get("cinema")),
+            "season": row.get("season"),
+            "tmdb_id": row.get("tmdb_id"),
+        }
+        for row in response.data or []
+    ]
+
 
 def get_yearly_movie_count(parent_id, year=None):
     try:
@@ -510,229 +596,22 @@ def get_enriched_friends(parent_id):
         return get_friends(parent_id)
 
 def get_taste_match(user_id, friend_id):
+    from services.taste_similarity import compute_taste_match, default_taste_match
+
     try:
         user_movies = get_movies(user_id)
         friend_movies = get_movies(friend_id)
-        
-        def safe_genres_list(g_str):
-            if not g_str or not isinstance(g_str, str):
-                return []
-            return [g.strip() for g in g_str.split(',') if g.strip() and g.strip().lower() != 'unknown']
+        snapshot = None
+        try:
+            from services.discovery_service import load_snapshot
 
-        def norm_title(t):
-            return ''.join(c for c in (t or '').lower() if c.isalnum() or c.isspace()).strip()
-            
-        def get_primary_key(m):
-            return f"{norm_title(m.get('movie'))}_{norm_title(m.get('director'))}_{m.get('p_year', '')}"
-            
-        user_movies_clean = {}
-        for m in user_movies:
-            k = get_primary_key(m)
-            r = float(m.get('rating') or 3)
-            if r > 5:
-                r = math.ceil(r / 2)
-            m_copy = dict(m, rating=int(max(1, min(5, round(r)))))
-            if k not in user_movies_clean or m_copy['rating'] > user_movies_clean[k]['rating']:
-                user_movies_clean[k] = m_copy
-                
-        friend_movies_clean = {}
-        for m in friend_movies:
-            k = get_primary_key(m)
-            r = float(m.get('rating') or 3)
-            if r > 5:
-                r = math.ceil(r / 2)
-            m_copy = dict(m, rating=int(max(1, min(5, round(r)))))
-            if k not in friend_movies_clean or m_copy['rating'] > friend_movies_clean[k]['rating']:
-                friend_movies_clean[k] = m_copy
-                
-        shared_movie_pairs = []
-        user_matched_keys = set()
-        friend_matched_keys = set()
-        
-        # Pass 1: Match by title + director + year
-        for u_key, u_m in user_movies_clean.items():
-            if u_key in friend_movies_clean:
-                f_m = friend_movies_clean[u_key]
-                user_matched_keys.add(u_key)
-                friend_matched_keys.add(u_key)
-                shared_movie_pairs.append((u_m, f_m))
-                
-        # Pass 2: Match by Title + Year or exact Poster
-        for u_key, u_m in user_movies_clean.items():
-            if u_key not in user_matched_keys:
-                u_norm = norm_title(u_m.get('movie'))
-                u_year = u_m.get('p_year')
-                u_post = u_m.get('poster') or ''
-                for f_key, f_m in friend_movies_clean.items():
-                    if f_key not in friend_matched_keys:
-                        f_norm = norm_title(f_m.get('movie'))
-                        f_year = f_m.get('p_year')
-                        f_post = f_m.get('poster') or ''
-                        
-                        is_match = False
-                        if u_year and f_year and u_year == f_year and u_norm and f_norm and u_norm == f_norm:
-                            is_match = True
-                        elif u_post and f_post and u_post == f_post and 'tmdb.org' in u_post:
-                            is_match = True
-                            
-                        if is_match:
-                            user_matched_keys.add(u_key)
-                            friend_matched_keys.add(f_key)
-                            shared_movie_pairs.append((u_m, f_m))
-                            break
-
-        user_total = len(user_movies_clean)
-        friend_total = len(friend_movies_clean)
-        shared_count = len(shared_movie_pairs)
-        total_unique = user_total + friend_total - shared_count
-        
-        u_avg = round(sum(m['rating'] for m in user_movies_clean.values()) / user_total, 2) if user_total else 0.0
-        f_avg = round(sum(m['rating'] for m in friend_movies_clean.values()) / friend_total, 2) if friend_total else 0.0
-        
-        # Genre Affinity Analysis
-        u_genre_ratings = {}
-        f_genre_ratings = {}
-        for m in user_movies_clean.values():
-            for g in safe_genres_list(m.get('genre')):
-                u_genre_ratings.setdefault(g, []).append(m['rating'])
-        for m in friend_movies_clean.values():
-            for g in safe_genres_list(m.get('genre')):
-                f_genre_ratings.setdefault(g, []).append(m['rating'])
-                
-        shared_genres = set(u_genre_ratings.keys()).intersection(f_genre_ratings.keys())
-        genre_diffs = []
-        genre_comparison = []
-        for g in shared_genres:
-            u_g_avg = sum(u_genre_ratings[g]) / len(u_genre_ratings[g])
-            f_g_avg = sum(f_genre_ratings[g]) / len(f_genre_ratings[g])
-            genre_diffs.append(abs(u_g_avg - f_g_avg))
-            genre_comparison.append({
-                "genre": g,
-                "u_avg": round(u_g_avg, 1),
-                "f_avg": round(f_g_avg, 1),
-                "u_count": len(u_genre_ratings[g]),
-                "f_count": len(f_genre_ratings[g]),
-                "total_count": len(u_genre_ratings[g]) + len(f_genre_ratings[g])
-            })
-        genre_comparison.sort(key=lambda x: -x['total_count'])
-        
-        if genre_diffs:
-            avg_g_diff = sum(genre_diffs) / len(genre_diffs)
-            genre_alignment = max(0, min(100, 100 - (avg_g_diff * 25)))
-        else:
-            genre_alignment = 60.0
-
-        shared_movies = []
-        mutual_favorites = []
-        biggest_debates = []
-        
-        diffs = [abs(um['rating'] - fm['rating']) for um, fm in shared_movie_pairs]
-        
-        from utils import format_display_title
-        for um, fm in shared_movie_pairs:
-            u_r, f_r = um['rating'], fm['rating']
-            diff = abs(u_r - f_r)
-            item = {
-                "movie": format_display_title(fm.get('movie') or um.get('movie')),
-                "poster": fm.get('poster') or um.get('poster'),
-                "year": fm.get('p_year') or um.get('p_year'),
-                "director": fm.get('director') or um.get('director'),
-                "genre": fm.get('genre') or um.get('genre'),
-                "tv_show": fm.get('tv_show') or um.get('tv_show'),
-                "u_rating": u_r,
-                "f_rating": f_r,
-                "diff": diff
-            }
-            shared_movies.append(item)
-            if u_r >= 4 and f_r >= 4:
-                mutual_favorites.append(item)
-            if diff >= 2:
-                biggest_debates.append(item)
-                
-        shared_movies.sort(key=lambda x: (x['diff'], -x['u_rating']))
-        mutual_favorites.sort(key=lambda x: -(x['u_rating'] + x['f_rating']))
-        biggest_debates.sort(key=lambda x: -x['diff'])
-
-        if shared_count > 0:
-            agreement_points = sum(1.0 if d == 0 else (0.8 if d == 1 else (0.4 if d == 2 else 0.0)) for d in diffs)
-            rating_similarity = round((agreement_points / shared_count) * 100)
-            agreement_rate = round((sum(1 for d in diffs if d == 0) / shared_count) * 100)
-            library_overlap = round((shared_count / total_unique) * 100) if total_unique else 0
-            raw_composite = 0.60 * rating_similarity + 0.25 * genre_alignment + 0.15 * min(100, library_overlap * 3)
-            final_match = round((shared_count * raw_composite + 3 * 50) / (shared_count + 3))
-        else:
-            rating_similarity = 0
-            agreement_rate = 0
-            library_overlap = 0
-            final_match = round(genre_alignment * 0.5) if (user_total and friend_total) else 0
-
-        final_match = max(1, min(100, final_match)) if (user_total and friend_total) else 0
-
-        # Cross Recommendations (top rated blindspots)
-        recs_for_you = [
-            m for k, m in friend_movies_clean.items() if k not in friend_matched_keys and m['rating'] >= 4
-        ]
-        recs_for_you.sort(key=lambda x: (-x['rating'], -int(x.get('p_year') or 0)))
-        recs_for_you = recs_for_you[:8]
-
-        recs_for_friend = [
-            m for k, m in user_movies_clean.items() if k not in user_matched_keys and m['rating'] >= 4
-        ]
-        recs_for_friend.sort(key=lambda x: (-x['rating'], -int(x.get('p_year') or 0)))
-        recs_for_friend = recs_for_friend[:8]
-
-        if shared_count > 0:
-            u_shared_avg = round(sum(um['rating'] for um, fm in shared_movie_pairs) / shared_count, 2)
-            f_shared_avg = round(sum(fm['rating'] for um, fm in shared_movie_pairs) / shared_count, 2)
-            critic_delta = round(abs(u_shared_avg - f_shared_avg), 2)
-            if critic_delta == 0.0:
-                harsher_critic = "Equal"
-            elif u_shared_avg < f_shared_avg:
-                harsher_critic = "You"
-            else:
-                harsher_critic = "Friend"
-        else:
-            u_shared_avg = u_avg
-            f_shared_avg = f_avg
-            critic_delta = round(abs(u_avg - f_avg), 2)
-            if critic_delta == 0.0:
-                harsher_critic = "Equal"
-            elif u_avg < f_avg:
-                harsher_critic = "You"
-            else:
-                harsher_critic = "Friend"
-
-        return {
-            "match_percent": int(final_match),
-            "shared_count": shared_count,
-            "user_total": user_total,
-            "friend_total": friend_total,
-            "u_avg": u_avg,
-            "f_avg": f_avg,
-            "u_shared_avg": u_shared_avg,
-            "f_shared_avg": f_shared_avg,
-            "critic_delta": critic_delta,
-            "shared_movies": shared_movies,
-            "mutual_favorites": mutual_favorites,
-            "biggest_debates": biggest_debates,
-            "recommendations_for_you": recs_for_you,
-            "recommendations_for_friend": recs_for_friend,
-            "genre_comparison": genre_comparison[:6],
-            "library_overlap": int(library_overlap),
-            "rating_similarity": int(rating_similarity),
-            "agreement_rate": int(agreement_rate),
-            "harsher_critic": harsher_critic
-        }
+            snapshot = load_snapshot()
+        except Exception:
+            snapshot = None
+        return compute_taste_match(user_movies, friend_movies, snapshot=snapshot)
     except Exception as e:
         logger.error(f"Error calculating taste match: {e}")
-        return {
-            "match_percent": 0, "shared_count": 0, "user_total": 0, "friend_total": 0,
-            "u_avg": 0, "f_avg": 0, "u_shared_avg": 0, "f_shared_avg": 0, "critic_delta": 0,
-            "shared_movies": [], "mutual_favorites": [],
-            "biggest_debates": [], "recommendations_for_you": [], "recommendations_for_friend": [],
-            "genre_comparison": [], "library_overlap": 0, "rating_similarity": 0,
-            "agreement_rate": 0, "harsher_critic": "Error"
-        }
+        return default_taste_match(harsher_critic="Error")
 
 #############################################
 ####### TOKENS ##############################
@@ -781,6 +660,31 @@ def get_or_create_personal_watchlist(user_id):
     except Exception as e:
         logger.error(f"Error getting/creating personal watchlist: {e}")
         return None
+
+def get_shared_watchlist_partners(user_id):
+    user_id = int(user_id)
+    watchlists = (
+        client.table("watchlists").select("user1_id,user2_id")
+        .or_(f"user1_id.eq.{user_id},user2_id.eq.{user_id}").execute()
+    ).data or []
+    partner_ids = set()
+    for watchlist in watchlists:
+        first_id, second_id = watchlist["user1_id"], watchlist.get("user2_id")
+        if second_id is None:
+            continue
+        if first_id == user_id:
+            partner_ids.add(second_id)
+        elif second_id == user_id:
+            partner_ids.add(first_id)
+    partner_ids.discard(user_id)
+    if not partner_ids:
+        return []
+
+    partners = (
+        client.table("users").select("id,username").in_("id", sorted(partner_ids)).execute()
+    ).data or []
+    return sorted(partners, key=lambda partner: (partner["username"].casefold(), partner["id"]))
+
 
 def get_or_create_shared_watchlist(user1_id, user2_id):
     try:

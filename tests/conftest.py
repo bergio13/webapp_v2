@@ -38,6 +38,9 @@ class FakeQuery:
     def limit(self, *args, **kwargs):
         return self
 
+    def range(self, start, end):
+        return FakeQuery(self._data[start : end + 1])
+
     def single(self):
         return self
 

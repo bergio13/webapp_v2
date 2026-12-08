@@ -1,0 +1,145 @@
+{% extends 'base.html' %}
+{% block page_title %}Discover | Kineto{% endblock %}
+{% block body_class %} discover-map-page{% endblock %}
+{% block head %}
+{{ super() }}
+<meta name="csrf-token" content="{{ csrf_token() }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/partials/_discovery-theme.css') }}?v=3">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/partials/_discover.css') }}?v=11">
+{% endblock %}
+{% block content %}
+<main class="discover-main" id="discover" data-view="map" data-projection="manifold">
+  <h1 class="sr-only">Discover</h1>
+  <div class="discover-container">
+    <nav class="discover-tabs" aria-label="Discover mode">
+      <div class="discover-views" role="group" aria-label="Discover view">
+        <button type="button" data-view="map" aria-pressed="true" aria-controls="discover-map-workspace">
+          <i class="fa-solid fa-compass" aria-hidden="true"></i>
+          <span>Observatory</span>
+        </button>
+        <button type="button" data-view="grid" aria-pressed="false" aria-controls="discover-recommendations-view">
+          <i class="fa-solid fa-sparkles" aria-hidden="true"></i>
+          <span>Recommendations</span>
+        </button>
+      </div>
+    </nav>
+
+    <section class="discover-toolbar" aria-label="Discover controls">
+      <label class="discover-search"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><span class="sr-only">Search loaded titles or directors</span><input id="discover-search" type="search" placeholder="Find a film or director…" autocomplete="off"></label>
+      <details class="discover-filters" id="discover-filters" open>
+        <summary>Filters<span id="discover-filter-count" hidden></span></summary>
+        <div class="discover-filter-controls">
+          <div class="discover-formats" role="group" aria-label="Format"><button type="button" data-media="all" aria-pressed="true">All</button><button type="button" data-media="movie" aria-pressed="false">Films</button><button type="button" data-media="tv" aria-pressed="false">Series</button></div>
+          <label class="discover-genre"><span class="sr-only">Genre</span><select id="discover-genre"><option value="">All genres</option></select><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></label>
+          <div class="discover-scopes" id="discover-scopes" role="group" aria-label="Watch status"><button type="button" data-scope="all" aria-pressed="true">Both</button><button type="button" data-scope="watched" aria-pressed="false">Watched</button><button type="button" data-scope="unwatched" aria-pressed="false">To discover</button></div>
+        </div>
+      </details>
+    </section>
+
+    <div class="discover-summary"><p id="discover-count">Projecting latent cinema space…</p><button type="button" id="discover-disliked-toggle" class="discover-text-button" aria-pressed="false" hidden>Show not interested</button></div>
+    <p id="discover-status" role="status" aria-live="polite">Loading your latent space…</p>
+
+    <section class="discover-mobile-picks" id="discover-mobile-picks" aria-labelledby="discover-picks-heading" hidden>
+      <h2 id="discover-picks-heading">Top pick</h2>
+      <div id="discover-picks-list"></div>
+      <details id="discover-more-picks" hidden>
+        <summary>More picks</summary>
+        <div id="discover-extra-picks"></div>
+      </details>
+    </section>
+
+    <div class="discover-notice" id="discover-notice" role="status" aria-live="polite" hidden><h2 id="discover-notice-title"></h2><p id="discover-notice-copy"></p><button type="button" id="discover-retry" class="discover-button" hidden>Try again</button><button type="button" id="discover-clear" class="discover-button" hidden>Clear filters</button><button type="button" id="discover-use-grid" class="discover-button" hidden>Browse the grid</button></div>
+
+    <div class="discover-workspace" id="discover-map-workspace">
+      <section class="discover-map-shell" aria-label="Film similarity map">
+        <div class="discover-map-topline">
+          <div class="discover-projections" role="group" aria-label="Projection space">
+            <button type="button" data-projection="manifold" aria-pressed="true">Manifold</button>
+            <button type="button" data-projection="pca" aria-pressed="false">PCA</button>
+            <button type="button" data-projection="semaxis" aria-pressed="false">SemAxis</button>
+            <button type="button" data-projection="preference" aria-pressed="false">Preference</button>
+          </div>
+          <div class="discover-topline-meta">
+            <span id="discover-map-size"></span>
+          </div>
+        </div>
+
+        <div class="discover-semaxis-bar" id="discover-semaxis-bar" hidden>
+          <div class="discover-semaxis-pair">
+            <span>X:</span>
+            <select id="discover-semaxis-xneg" aria-label="X negative pole"></select>
+            <span>↔</span>
+            <select id="discover-semaxis-xpos" aria-label="X positive pole"></select>
+          </div>
+          <div class="discover-semaxis-pair">
+            <span>Y:</span>
+            <select id="discover-semaxis-yneg" aria-label="Y negative pole"></select>
+            <span>↔</span>
+            <select id="discover-semaxis-ypos" aria-label="Y positive pole"></select>
+          </div>
+          <button type="button" id="discover-semaxis-apply" class="discover-button">Project</button>
+          <span class="discover-semaxis-ortho" id="discover-semaxis-ortho"></span>
+        </div>
+
+        <div class="discover-stage-wrap" id="discover-stage-wrap">
+          <canvas id="discover-map" role="application" aria-label="Interactive 2D latent film space" aria-describedby="discover-map-help" tabindex="0"></canvas>
+          <nav class="discover-region-bar" id="discover-region-bar" aria-label="Semantic regions"></nav>
+        </div>
+
+        <section class="discover-geodesic-tray" id="discover-geodesic-tray" aria-label="SLERP geodesic film bridge" hidden>
+          <div class="discover-geodesic-head">
+            <div class="discover-geodesic-title" id="discover-geodesic-title"></div>
+            <button type="button" id="discover-geodesic-close" class="discover-text-button">Close ×</button>
+          </div>
+          <div class="discover-geodesic-strip" id="discover-geodesic-strip"></div>
+        </section>
+
+        <div class="discover-map-bottom">
+          <div class="discover-canvas-toggles" role="group" aria-label="Observatory overlays">
+            <button type="button" id="discover-lens-toggle" aria-pressed="true" title="Sweep cursor to stream nearby posters">Lens</button>
+          </div>
+          <div class="discover-map-controls" role="group" aria-label="Map navigation">
+            <button type="button" id="discover-zoom-out" aria-label="Zoom out">−</button>
+            <button type="button" id="discover-zoom-in" aria-label="Zoom in">+</button>
+            <button type="button" id="discover-fit" aria-label="Return to the map overview">Overview</button>
+          </div>
+        </div>
+
+        <div class="discover-legend">
+          <div class="discover-legend-items">
+            <span><b class="discover-legend-watched" aria-hidden="true"></b>Watched</span>
+            <span><b class="discover-legend-top" aria-hidden="true"></b>Top match</span>
+            <span><b class="discover-legend-recommended" aria-hidden="true"></b>To discover</span>
+            <span><b class="discover-legend-contour" aria-hidden="true"></b>Taste contours</span>
+          </div>
+          <span id="discover-map-help">Sweep to preview · Click to lock · Shift+Click to bridge</span>
+        </div>
+      </section>
+
+      <aside class="discover-panel" id="discover-panel" aria-label="Explore a film">
+        <div class="discover-panel-heading">
+          <span id="discover-panel-mode">LATENT INSPECTOR</span>
+          <span id="discover-model-badge"></span>
+        </div>
+        <div id="discover-selection"></div>
+      </aside>
+    </div>
+
+    <section id="discover-recommendations-view" class="discover-recommendations-view" aria-label="Recommended films and series" hidden>
+      <div class="discover-rec-header">
+        <div class="discover-rec-modes" role="group" aria-label="Recommendation lens">
+          <button type="button" data-rec-mode="ranked" aria-pressed="true">Top Ranked</button>
+          <button type="button" data-rec-mode="closest" aria-pressed="false">Closest to Favorites</button>
+          <button type="button" data-rec-mode="serendipity" aria-pressed="false">Serendipity</button>
+          <button type="button" data-rec-mode="watchlist" aria-pressed="false">In Watchlist</button>
+        </div>
+      </div>
+      <div id="discover-results" class="discover-results"></div>
+    </section>
+    <p id="discover-coverage" class="discover-coverage"></p>
+    <noscript><p class="discover-notice">Enable JavaScript to explore your latent film space and recommendations.</p></noscript>
+  </div>
+</main>
+<script src="{{ url_for('static', filename='js/discover_observatory.js') }}?v=3" defer></script>
+<script src="{{ url_for('static', filename='js/discover_feed.js') }}?v=17" defer></script>
+{% endblock %}

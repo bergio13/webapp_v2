@@ -1,0 +1,34 @@
+{% extends "library/_layout.html" %}
+{% from "library/_navigation.html" import library_navigation %}
+
+{% block page_title %}Shared Watchlists{% endblock %}
+{% block body_class %} list_page{% endblock %}
+{% block body %}
+<main class="list_list app-panel app-panel-mobile">
+  <div class="library-tools">
+    <div class="library-toolbar">
+      {{ library_navigation("shared", partners|length if partners is not none else none) }}
+    </div>
+  </div>
+
+  <section class="library-shared-directory" aria-labelledby="shared-watchlists-title">
+    <h1 id="shared-watchlists-title">Shared watchlists</h1>
+    {% if partners is none %}
+      <p class="watchlist-empty">Shared watchlists could not be loaded.</p>
+    {% elif partners %}
+      <ul class="library-shared-lists">
+        {% for friend in partners %}
+        <li>
+          <a class="library-card library-shared-list" href="{{ url_for('watchlist.shared_watchlist', friend_id=friend.id) }}">
+            <span>{{ friend.username }}</span>
+            <span aria-hidden="true">&rarr;</span>
+          </a>
+        </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="watchlist-empty">You can start a shared watchlist from <a href="{{ url_for('social.search_friends') }}">Friends</a>.</p>
+    {% endif %}
+  </section>
+</main>
+{% endblock %}

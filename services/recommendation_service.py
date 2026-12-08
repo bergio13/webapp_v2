@@ -421,7 +421,7 @@ def build_user_watch_history_summary(
 
     # Work with a copy so callers keep their original ordering.
     ordered_movies = list(movies)
-    ordered_movies.sort(key=lambda x: x["v_date"], reverse=True)
+    ordered_movies.sort(key=lambda movie: str(movie.get("v_date") or ""), reverse=True)
 
     total_movies = len(ordered_movies)
 
@@ -864,9 +864,10 @@ def get_ai_movie_recommendation_stream(
     discover_config,
     logger=None,
 ):
-    """Yield AI-powered media recommendation tokens using OpenRouter streaming with Taste Genome & Vibe Matrix."""
-    if not api_key:
-        yield "Error: OPENROUTER_API_KEY is not configured."
+    """Yield AI-powered media recommendation tokens using streaming with Taste Genome & Vibe Matrix."""
+    gemini_api_key = os.environ.get("GEMINI_API_KEY")
+    if not gemini_api_key and not api_key:
+        yield "Error: Neither GEMINI_API_KEY nor OPENROUTER_API_KEY is configured."
         return
 
     recommendation_mode = (recommendation_mode or "similar").strip().lower()
@@ -924,10 +925,10 @@ Format:
 Generate exactly 12 diverse candidates matching the user prompt and format ({media_type})."""
 
     candidates = []
-    gemini_api_key = os.environ.get("GEMINI_API_KEY")
 
     # Primary: Google Gemini API
-    print(f"[DEBUG] GEMINI_API_KEY present: {bool(gemini_api_key)}")
+    if logger and hasattr(logger, "debug"):
+        logger.debug("GEMINI_API_KEY present: %s", bool(gemini_api_key))
     gemini_models = ["gemini-flash-lite-latest", "gemini-2.5-flash"]
     if gemini_api_key:
         for g_model in gemini_models:
@@ -947,33 +948,23 @@ Generate exactly 12 diverse candidates matching the user prompt and format ({med
                     json=gem_payload,
                     timeout=25,
                 )
-                print(f"[DEBUG] Step 1 model={g_model} status={resp.status_code}")
                 if resp.status_code == 200:
                     content = _extract_openrouter_message_text(resp.json())
-                    print(f"[DEBUG] Step 1 raw LLM response text:\n{content}")
                     parsed = _extract_json_array_from_text(content)
-                    print(f"[DEBUG] Step 1 JSON array parse result: {parsed}")
                     if parsed and isinstance(parsed, list) and len(parsed) > 0:
                         candidates = parsed
-                        print(f"[DEBUG] Successfully loaded {len(candidates)} candidates via Gemini model {g_model}")
+                        _log_info(logger, "Loaded %d candidates via Gemini model %s", len(candidates), g_model)
                         break
-                    else:
-                        print(f"[DEBUG] Could not parse JSON array from Gemini model {g_model} text")
+                    _log_warning(logger, "Could not parse JSON array from Gemini model %s", g_model)
                 else:
-                    print(f"[DEBUG] Gemini API Step 1 status error: {resp.text}")
-                    if logger:
-                        logger.warning(f"Gemini API Step 1 ({g_model}) status {resp.status_code}: {resp.text}")
+                    _log_warning(logger, "Gemini API Step 1 (%s) status %s", g_model, resp.status_code)
             except Exception as e:
-                print(f"[DEBUG] Gemini API Step 1 exception: {e}")
-                if logger:
-                    logger.warning(f"Gemini API Step 1 ({g_model}) candidate generation failed: {e}")
+                _log_warning(logger, "Gemini API Step 1 (%s) candidate generation failed: %s", g_model, e)
 
     if not candidates:
-        print("[DEBUG] Gemini candidate generation returned no candidates! Triggering curated fallback pool...")
+        _log_warning(logger, "Gemini candidate generation returned no candidates; falling back to curated pool")
         candidates = _generate_fallback_candidates(user_request, raw_movies, media_type)
-        print(f"[DEBUG] Generated {len(candidates)} fallback candidates: {[c.get('title') for c in candidates]}")
         if not candidates:
-            print("[DEBUG] Failed to generate candidates")
             yield "Error: Failed to generate candidates."
             return
 
@@ -1002,7 +993,7 @@ Generate exactly 12 diverse candidates matching the user prompt and format ({med
 
             title_clean = re.sub(r'[^a-z0-9\s]', '', real_title.lower()).strip()
             title_clean = re.sub(r'\s+', ' ', title_clean)
-            lookup_key = f"{title_clean}::{real_year}"
+            lookup_key = (normalize_title_for_match(real_title), parse_year(real_year))
 
             if lookup_key not in watched_set and title_clean not in watched_titles_only and title_clean not in active_set:
                 valid_movies.append({
@@ -1011,16 +1002,20 @@ Generate exactly 12 diverse candidates matching the user prompt and format ({med
                     "director": real_director
                 })
         except Exception:
-            valid_movies.append({
-                "title": title,
-                "year": str(year or ""),
-                "director": director or "Unknown"
-            })
+            fallback_key = (normalize_title_for_match(title), parse_year(year))
+            fallback_clean = re.sub(r'\s+', ' ', re.sub(r'[^a-z0-9\s]', '', title.lower()).strip())
+            if fallback_key not in watched_set and fallback_clean not in watched_titles_only and fallback_clean not in active_set:
+                valid_movies.append({
+                    "title": title,
+                    "year": str(year or ""),
+                    "director": director or "Unknown"
+                })
 
         if len(valid_movies) == 4:
             break
 
-    print(f"[DEBUG] Validated {len(valid_movies)} movies for Step 2 streaming: {[m['title'] for m in valid_movies]}")
+    if logger and hasattr(logger, "debug"):
+        logger.debug("Validated %d movies for Step 2 streaming", len(valid_movies))
 
     if not valid_movies:
         yield "Error: Could not validate any candidates against TMDB."
@@ -1098,6 +1093,15 @@ Format EXACTLY like this for each item:
                 if logger:
                     logger.warning(f"Gemini API Step 2 ({g_model}) streaming failed: {e}")
 
+    # Deterministic fallback text if no streaming LLM provider succeeded (avoids silent 0-byte SSE)
+    for idx, vm in enumerate(valid_movies, 1):
+        dir_name = vm.get("director", "").strip() or "Unknown Director"
+        yield (
+            f"{idx}. **{vm['title']} ({vm.get('year', '')}) - {dir_name}**\n"
+            "   Score: 88/100\n"
+            "   Comment: Curated match aligned with your watch history and vibe profile.\n\n"
+        )
+
 
 def get_single_card_replacement_stream(
     user_request,
@@ -1170,7 +1174,8 @@ Return ONLY a valid JSON array:
                 if logger:
                     logger.warning(f"Gemini Swap Step 1 ({g_model}) failed: {e}")
 
-    print(f"[DEBUG] recommend_swap candidates from Step 1: {[c.get('title') for c in (candidates or [])]}")
+    if logger and hasattr(logger, "debug"):
+        logger.debug("recommend_swap candidates from Step 1: %s", [c.get("title") for c in (candidates or [])])
 
     if not candidates:
         if raw_movies:
@@ -1178,6 +1183,12 @@ Return ONLY a valid JSON array:
         if not candidates:
             yield "Error: Could not generate replacement candidate."
             return
+
+    watched_titles_only = {
+        normalize_title_for_match(m.get("movie"))
+        for m in (raw_movies or [])
+        if m.get("movie")
+    }
 
     valid_item = None
     for candidate in candidates:
@@ -1192,8 +1203,9 @@ Return ONLY a valid JSON array:
             real_year = str((details.get("p_year") if details else None) or year or "")
             real_director = (details.get("director") if details else None) or director or "Unknown"
 
-            lookup_key = f"{normalize_title_for_match(real_title)}::{real_year}"
-            if lookup_key not in watched_set:
+            norm_real = normalize_title_for_match(real_title)
+            lookup_key = (norm_real, parse_year(real_year))
+            if lookup_key not in watched_set and norm_real not in watched_titles_only and norm_real not in active_set:
                 valid_item = {
                     "title": real_title,
                     "year": real_year,
@@ -1201,18 +1213,27 @@ Return ONLY a valid JSON array:
                 }
                 break
         except Exception:
-            valid_item = {
-                "title": title,
-                "year": str(year or ""),
-                "director": director or "Unknown"
-            }
-            break
+            norm_cand = normalize_title_for_match(title)
+            fallback_key = (norm_cand, parse_year(year))
+            if fallback_key not in watched_set and norm_cand not in watched_titles_only and norm_cand not in active_set:
+                valid_item = {
+                    "title": title,
+                    "year": str(year or ""),
+                    "director": director or "Unknown"
+                }
+                break
 
     if not valid_item:
-        # Pick first candidate not in active_set
+        # Pick first candidate not in active_set or watched_set
         for candidate in candidates:
             title = candidate.get("title", "")
-            if title and normalize_title_for_match(title) not in active_set:
+            norm_cand = normalize_title_for_match(title)
+            if (
+                title
+                and norm_cand not in active_set
+                and norm_cand not in watched_titles_only
+                and (norm_cand, parse_year(candidate.get("year"))) not in watched_set
+            ):
                 valid_item = {
                     "title": title,
                     "year": str(candidate.get("year", "")),
@@ -1220,7 +1241,8 @@ Return ONLY a valid JSON array:
                 }
                 break
 
-    print(f"[DEBUG] recommend_swap valid_item chosen: {valid_item}")
+    if logger and hasattr(logger, "debug"):
+        logger.debug("recommend_swap valid_item chosen: %s", valid_item)
 
     if not valid_item:
         yield "Error: Could not validate replacement candidate against TMDB."
@@ -1279,6 +1301,12 @@ Format:
             except Exception as e:
                 if logger:
                     logger.warning(f"Gemini Swap Step 2 ({g_model}) streaming failed: {e}")
+
+    yield (
+        f"1. **{valid_item['title']} ({valid_item['year']}) - {valid_item['director']}**\n"
+        "   Score: 88/100\n"
+        "   Comment: Fresh replacement aligned with your selected vibe profile.\n"
+    )
 
 
 
