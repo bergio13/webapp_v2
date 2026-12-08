@@ -1,0 +1,469 @@
+[
+  {
+    "text": "The first Academy Awards took place at Hollywood's Roosevelt Hotel on May 16, 1929.",
+    "source": "The Academy",
+    "url": "https://www.oscars.org/oscars/ceremonies/1929",
+    "date": "05-16"
+  },
+  {
+    "text": "Toy Story became the world's first computer-animated feature when it opened in 1995.",
+    "source": "Pixar",
+    "url": "https://www.pixar.com/our-story",
+    "date": "11-22"
+  },
+  {
+    "text": "Walt Disney received one full-sized Oscar and seven miniature ones for Snow White in 1939.",
+    "source": "The Academy",
+    "url": "https://www.oscars.org/oscars/ceremonies/1939"
+  },
+  {
+    "text": "Hayao Miyazaki co-founded Studio Ghibli in 1985, years before Spirited Away won its Oscar.",
+    "source": "The Academy",
+    "url": "https://www.oscars.org/collection-highlights/hayao-miyazaki?page=1"
+  },
+  {
+    "text": "Wings was the very first film to win the Oscar now known as Best Picture.",
+    "source": "The Academy",
+    "url": "https://www.oscars.org/oscars/ceremonies/1929"
+  },
+  {
+    "text": "Toy Story was the first animated film to receive an Academy Award nomination for screenwriting.",
+    "source": "Pixar",
+    "url": "https://www.pixar.com/our-story"
+  },
+  {
+    "text": "Shrek won Animated Feature at the 2002 Oscars, ahead of Monsters, Inc. and Jimmy Neutron.",
+    "source": "The Academy",
+    "url": "https://www.oscars.org/oscars/ceremonies/2002"
+  },
+  {
+    "text": "The famous rocket in the Moon's eye comes from Georges Méliès' A Trip to the Moon, made in 1902.",
+    "source": "BFI",
+    "url": "https://www.bfi.org.uk/features/georges-melies-autobiography"
+  },
+  {
+    "text": "Janet Gaynor's 1929 acting Oscar recognised three films: 7th Heaven, Street Angel, and Sunrise.",
+    "source": "The Academy",
+    "url": "https://www.oscars.org/oscars/ceremonies/1929"
+  },
+  {
+    "text": "Toy Story 2 was the first film created, mastered, and exhibited entirely digitally.",
+    "source": "Pixar",
+    "url": "https://www.pixar.com/our-story"
+  },
+  {
+    "text": "Parasite won both Best Picture and International Feature Film at the 2020 Academy Awards.",
+    "source": "The Academy",
+    "url": "https://www.oscars.org/oscars/ceremonies/2020",
+    "date": "02-09"
+  },
+  {
+    "text": "Spirited Away, released in Japan in 2001, went on to win the Academy Award for Animated Feature.",
+    "source": "The Academy",
+    "url": "https://www.oscars.org/collection-highlights/hayao-miyazaki?page=1"
+  },
+  {
+    "text": "Fritz Lang's Metropolis premiered in Berlin on January 10, 1927, shaping sci-fi cinema for a century.",
+    "source": "Wikipedia",
+    "url": "https://en.wikipedia.org/wiki/Metropolis_(1927_film)",
+    "date": "01-10"
+  },
+  {
+    "text": "François Truffaut, a founding voice of the French New Wave, was born in Paris on February 6, 1932.",
+    "source": "Wikipedia",
+    "url": "https://en.wikipedia.org/wiki/Fran%C3%A7ois_Truffaut",
+    "date": "02-06"
+  },
+  {
+    "text": "The Academy Awards aired on television for the very first time on March 19, 1953.",
+    "source": "The Academy",
+    "url": "https://www.oscars.org/oscars/ceremonies/1953",
+    "date": "03-19"
+  },
+  {
+    "text": "Akira Kurosawa, director of Rashomon and Seven Samurai, was born in Tokyo on March 23, 1910.",
+    "source": "Wikipedia",
+    "url": "https://en.wikipedia.org/wiki/Akira_Kurosawa",
+    "date": "03-23"
+  },
+  {
+    "text": "Stanley Kubrick's 2001: A Space Odyssey held its world premiere in Washington, D.C. on April 2, 1968.",
+    "source": "Wikipedia",
+    "url": "https://en.wikipedia.org/wiki/2001:_A_Space_Odyssey",
+    "date": "04-02"
+  },
+  {
+    "text": "Thomas Edison's Kinetoscope parlor opened in New York on April 14, 1894 for the first commercial movie viewing.",
+    "source": "Library of Congress",
+    "url": "https://www.loc.gov/collections/edison-company-motion-pictures-and-sound-recordings/articles-and-essays/history-of-edison-motion-pictures/",
+    "date": "04-14"
+  },
+  {
+    "text": "Akira Kurosawa's Seven Samurai premiered in Japan on April 26, 1954, inventing the team-assembly action template.",
+    "source": "Wikipedia",
+    "url": "https://en.wikipedia.org/wiki/Seven_Samurai",
+    "date": "04-26"
+  },
+  {
+    "text": "Orson Welles' Citizen Kane premiered in New York on May 1, 1941, transforming cinematography and storytelling.",
+    "source": "Library of Congress",
+    "url": "https://www.loc.gov/programs/national-film-preservation-board/film-registry/complete-national-film-registry-listing/",
+    "date": "05-01"
+  },
+  {
+    "text": "Star Wars opened in 32 US theaters on May 25, 1977, redefining the modern summer blockbuster and sound design.",
+    "source": "Library of Congress",
+    "url": "https://www.loc.gov/programs/national-film-preservation-board/film-registry/complete-national-film-registry-listing/",
+    "date": "05-25"
+  },
+  {
+    "text": "Jurassic Park opened in US theaters on June 11, 1993, marking a watershed moment for photorealistic CGI creatures.",
+    "source": "Wikipedia",
+    "url": "https://en.wikipedia.org/wiki/Jurassic_Park_(film)",
+    "date": "06-11"
+  },
+  {
+    "text": "Studio Ghibli was founded in Tokyo on June 15, 1985 by Hayao Miyazaki, Isao Takahata, and Toshio Suzuki.",
+    "source": "Wikipedia",
+    "url": "https://en.wikipedia.org/wiki/Studio_Ghibli",
+    "date": "06-15"
+  },
+  {
+    "text": "Steven Spielberg's Jaws opened on June 20, 1975, launching the wide-release summer blockbuster era.",
+    "source": "Wikipedia",
+    "url": "https://en.wikipedia.org/wiki/Jaws_(film)",
+    "date": "06-20"
+  },
+  {
+    "text": "Swedish auteur Ingmar Bergman, director of The Seventh Seal and Persona, was born on July 14, 1918.",
+    "source": "Wikipedia",
+    "url": "https://en.wikipedia.org/wiki/Ingmar_Bergman",
+    "date": "07-14"
+  },
+  {
+    "text": "Spirited Away opened in Japan on July 20, 2001 and held the country's box-office record for nearly two decades.",
+    "source": "Wikipedia",
+    "url": "https://en.wikipedia.org/wiki/Spirited_Away",
+    "date": "07-20"
+  },
+  {
+    "text": "The Venice International Film Festival, the world's oldest, opened its inaugural edition on August 6, 1932.",
+    "source": "La Biennale di Venezia",
+    "url": "https://www.labiennale.org/en/cinema",
+    "date": "08-06"
+  },
+  {
+    "text": "Alfred Hitchcock, the Master of Suspense behind Vertigo and Rear Window, was born in London on August 13, 1899.",
+    "source": "Wikipedia",
+    "url": "https://en.wikipedia.org/wiki/Alfred_Hitchcock",
+    "date": "08-13"
+  },
+  {
+    "text": "Akira Kurosawa's Rashomon premiered in Japan on August 25, 1950, introducing global audiences to Japanese cinema.",
+    "source": "Wikipedia",
+    "url": "https://en.wikipedia.org/wiki/Rashomon",
+    "date": "08-25"
+  },
+  {
+    "text": "The first Festival de Cannes opened on September 20, 1946, after World War II halted its planned 1939 debut.",
+    "source": "Festival de Cannes",
+    "url": "https://www.festival-cannes.com/en/",
+    "date": "09-20"
+  },
+  {
+    "text": "The Jazz Singer premiered on October 6, 1927, ushering in the era of synchronized dialogue in feature films.",
+    "source": "Wikipedia",
+    "url": "https://en.wikipedia.org/wiki/The_Jazz_Singer",
+    "date": "10-06"
+  },
+  {
+    "text": "Louis Le Prince filmed Roundhay Garden Scene in Leeds on October 14, 1888, the oldest surviving motion picture.",
+    "source": "Wikipedia",
+    "url": "https://en.wikipedia.org/wiki/Roundhay_Garden_Scene",
+    "date": "10-14"
+  },
+  {
+    "text": "Vittorio De Sica's Bicycle Thieves premiered in Italy on November 24, 1948, defining Italian Neorealism.",
+    "source": "Wikipedia",
+    "url": "https://en.wikipedia.org/wiki/Bicycle_Thieves",
+    "date": "11-24"
+  },
+  {
+    "text": "Cinema pioneer Georges Méliès, who built Europe's first glass-roofed film studio, was born on December 8, 1861.",
+    "source": "BFI",
+    "url": "https://www.bfi.org.uk/features/georges-melies-autobiography",
+    "date": "12-08"
+  },
+  {
+    "text": "Snow White and the Seven Dwarfs premiered on December 21, 1937 as Hollywood's first cel-animated feature.",
+    "source": "Library of Congress",
+    "url": "https://www.loc.gov/programs/national-film-preservation-board/film-registry/complete-national-film-registry-listing/",
+    "date": "12-21"
+  },
+  {
+    "text": "The Lumière brothers held the world's first commercial public film screening in Paris on December 28, 1895.",
+    "source": "Wikipedia",
+    "url": "https://en.wikipedia.org/wiki/Auguste_and_Louis_Lumi%C3%A8re",
+    "date": "12-28"
+  },
+  {
+    "text": "Alice Guy-Blaché directed La Fée aux Choux in 1896, making her one of cinema's very first narrative filmmakers.",
+    "source": "Wikipedia",
+    "url": "https://en.wikipedia.org/wiki/Alice_Guy-Blach%C3%A9"
+  },
+  {
+    "text": "Buster Keaton performed his own stunts in Steamboat Bill, Jr., including a two-ton house facade falling around him.",
+    "source": "Wikipedia",
+    "url": "https://en.wikipedia.org/wiki/Steamboat_Bill,_Jr."
+  },
+  {
+    "text": "Three-strip Technicolor debuted in Disney's 1932 short Flowers and Trees, the first cartoon to win an Oscar.",
+    "source": "The Academy",
+    "url": "https://www.oscars.org/oscars/ceremonies/1933"
+  },
+  {
+    "text": "Gone with the Wind (1939) was the first color film to win the Academy Award for Best Picture.",
+    "source": "The Academy",
+    "url": "https://www.oscars.org/oscars/ceremonies/1940"
+  },
+  {
+    "text": "Hattie McDaniel became the first Black performer to win an Academy Award for Gone with the Wind in 1940.",
+    "source": "The Academy",
+    "url": "https://www.oscars.org/oscars/ceremonies/1940"
+  },
+  {
+    "text": "Rebecca (1940) is the only Alfred Hitchcock film to win the Academy Award for Best Picture.",
+    "source": "The Academy",
+    "url": "https://www.oscars.org/oscars/ceremonies/1941"
+  },
+  {
+    "text": "Sound film standardized at 24 frames per second in the late 1920s so optical audio tracks could reproduce speech clearly.",
+    "source": "Wikipedia",
+    "url": "https://en.wikipedia.org/wiki/24p"
+  },
+  {
+    "text": "The craft of recording synced everyday sound effects—Foley—is named after Universal Studios pioneer Jack Foley.",
+    "source": "Wikipedia",
+    "url": "https://en.wikipedia.org/wiki/Foley_(filmmaking)"
+  },
+  {
+    "text": "Satyajit Ray's Pather Panchali (1955) won Best Human Document at Cannes and introduced Indian arthouse cinema globally.",
+    "source": "Wikipedia",
+    "url": "https://en.wikipedia.org/wiki/Pather_Panchali"
+  },
+  {
+    "text": "Jean-Luc Godard's Breathless (1960) popularized jump cuts by trimming dialogue scenes directly in the editing room.",
+    "source": "Wikipedia",
+    "url": "https://en.wikipedia.org/wiki/Breathless_(1960_film)"
+  },
+  {
+    "text": "The dolly zoom—tracking backward while zooming forward—was popularized by Hitchcock and Irmin Roberts in Vertigo (1958).",
+    "source": "Wikipedia",
+    "url": "https://en.wikipedia.org/wiki/Dolly_zoom"
+  },
+  {
+    "text": "Federico Fellini won four Oscars for Best Foreign Language Film, the most ever awarded to a single director.",
+    "source": "The Academy",
+    "url": "https://www.oscars.org/oscars/ceremonies/1975"
+  },
+  {
+    "text": "Garrett Brown's Steadicam debuted in Bound for Glory (1976), followed quickly by Rocky and The Shining.",
+    "source": "Wikipedia",
+    "url": "https://en.wikipedia.org/wiki/Steadicam"
+  },
+  {
+    "text": "Stanley Kubrick used ultra-fast f/0.7 NASA Zeiss lenses to film interior scenes of Barry Lyndon (1975) by candlelight.",
+    "source": "Wikipedia",
+    "url": "https://en.wikipedia.org/wiki/Barry_Lyndon"
+  },
+  {
+    "text": "The Godfather Part II (1974) was the first sequel in history to win the Academy Award for Best Picture.",
+    "source": "The Academy",
+    "url": "https://www.oscars.org/oscars/ceremonies/1975"
+  },
+  {
+    "text": "The Silence of the Lambs (1991) is one of only three films to sweep the Big Five Academy Awards.",
+    "source": "The Academy",
+    "url": "https://www.oscars.org/oscars/ceremonies/1992"
+  },
+  {
+    "text": "It Happened One Night (1934) was the first film to win all five major Oscars, a feat unmatched for 41 years.",
+    "source": "The Academy",
+    "url": "https://www.oscars.org/oscars/ceremonies/1935"
+  },
+  {
+    "text": "One Flew Over the Cuckoo's Nest (1975) swept all five top Academy Awards at the 1976 ceremony.",
+    "source": "The Academy",
+    "url": "https://www.oscars.org/oscars/ceremonies/1976"
+  },
+  {
+    "text": "Ben-Hur, Titanic, and The Lord of the Rings: The Return of the King share the record of 11 Academy Awards.",
+    "source": "The Academy",
+    "url": "https://www.oscars.org/oscars/ceremonies/2004"
+  },
+  {
+    "text": "The Lord of the Rings: The Return of the King (2003) won all 11 Oscars it was nominated for—the largest clean sweep.",
+    "source": "The Academy",
+    "url": "https://www.oscars.org/oscars/ceremonies/2004"
+  },
+  {
+    "text": "Kathryn Bigelow became the first woman to win the Academy Award for Best Director in 2010 for The Hurt Locker.",
+    "source": "The Academy",
+    "url": "https://www.oscars.org/oscars/ceremonies/2010"
+  },
+  {
+    "text": "Jane Campion's The Piano (1993) made her the first woman director to win the Palme d'Or at Cannes.",
+    "source": "Festival de Cannes",
+    "url": "https://www.festival-cannes.com/en/"
+  },
+  {
+    "text": "Beauty and the Beast (1991) was the first animated feature ever nominated for the Academy Award for Best Picture.",
+    "source": "The Academy",
+    "url": "https://www.oscars.org/oscars/ceremonies/1992"
+  },
+  {
+    "text": "The US National Film Registry was founded in 1988 to preserve films of enduring cultural or artistic significance.",
+    "source": "Library of Congress",
+    "url": "https://www.loc.gov/programs/national-film-preservation-board/film-registry/complete-national-film-registry-listing/"
+  },
+  {
+    "text": "The Wilhelm Scream, first recorded for Distant Drums (1951), has appeared as an audio Easter egg in hundreds of films.",
+    "source": "Wikipedia",
+    "url": "https://en.wikipedia.org/wiki/Wilhelm_scream"
+  },
+  {
+    "text": "Russian Ark (2002) was filmed in a single unbroken 96-minute Steadicam take across 33 rooms of the Hermitage Museum.",
+    "source": "Wikipedia",
+    "url": "https://en.wikipedia.org/wiki/Russian_Ark"
+  },
+  {
+    "text": "Richard Linklater filmed Boyhood (2014) over 12 consecutive years with the same cast to capture aging in real time.",
+    "source": "Wikipedia",
+    "url": "https://en.wikipedia.org/wiki/Boyhood_(2014_film)"
+  },
+  {
+    "text": "The Kuleshov Effect showed in the 1920s that viewers read different emotions into an identical face based on the next shot.",
+    "source": "Wikipedia",
+    "url": "https://en.wikipedia.org/wiki/Kuleshov_effect"
+  },
+  {
+    "text": "Charlie Chaplin composed the musical scores for several of his own classics, including City Lights and Modern Times.",
+    "source": "Wikipedia",
+    "url": "https://en.wikipedia.org/wiki/Charlie_Chaplin"
+  },
+  {
+    "text": "IMAX debuted at Expo '70 in Osaka, projecting film frames roughly ten times larger than standard 35mm cinema stock.",
+    "source": "Wikipedia",
+    "url": "https://en.wikipedia.org/wiki/IMAX"
+  },
+  {
+    "text": "Agnès Varda's debut La Pointe Courte (1955) anticipated the French New Wave years before its official arrival.",
+    "source": "Wikipedia",
+    "url": "https://en.wikipedia.org/wiki/Agn%C3%A8s_Varda"
+  },
+  {
+    "text": "Abbas Kiarostami's Taste of Cherry won the Palme d'Or in 1997, bringing Iranian minimalist cinema global acclaim.",
+    "source": "Wikipedia",
+    "url": "https://en.wikipedia.org/wiki/Taste_of_Cherry"
+  },
+  {
+    "text": "Wong Kar-wai and cinematographer Christopher Doyle shot Chungking Express (1994) during a two-month break between edits.",
+    "source": "Wikipedia",
+    "url": "https://en.wikipedia.org/wiki/Chungking_Express"
+  },
+  {
+    "text": "CinemaScope debuted with The Robe (1953), using anamorphic lenses to project wide 2.55:1 images from 35mm film.",
+    "source": "Wikipedia",
+    "url": "https://en.wikipedia.org/wiki/CinemaScope"
+  },
+  {
+    "text": "Lotte Reiniger's The Adventures of Prince Achmed (1926) is the oldest surviving animated feature, crafted with silhouettes.",
+    "source": "Wikipedia",
+    "url": "https://en.wikipedia.org/wiki/The_Adventures_of_Prince_Achmed"
+  },
+  {
+    "text": "Pixar's Luxo Jr. (1986) was the first computer-animated film nominated for an Oscar and gave the studio its mascot.",
+    "source": "Pixar",
+    "url": "https://www.pixar.com/our-story"
+  },
+  {
+    "text": "Ennio Morricone composed over 400 scores for cinema and television, from Sergio Leone westerns to Cinema Paradiso.",
+    "source": "Wikipedia",
+    "url": "https://en.wikipedia.org/wiki/Ennio_Morricone"
+  },
+  {
+    "text": "John Williams has earned 54 Academy Award nominations, more than any other living person in Oscar history.",
+    "source": "Wikipedia",
+    "url": "https://en.wikipedia.org/wiki/John_Williams"
+  },
+  {
+    "text": "Thelma Schoonmaker has won three Academy Awards for Film Editing, all for collaborations with Martin Scorsese.",
+    "source": "Wikipedia",
+    "url": "https://en.wikipedia.org/wiki/Thelma_Schoonmaker"
+  },
+  {
+    "text": "Chantal Akerman's Jeanne Dielman (1975) was voted the greatest film of all time in Sight and Sound's 2022 poll.",
+    "source": "BFI",
+    "url": "https://www.bfi.org.uk/sight-and-sound/greatest-films-all-time"
+  },
+  {
+    "text": "Before winning Best Picture for Moonlight (2016), Barry Jenkins adapted it from Tarell Alvin McCraney's unproduced play.",
+    "source": "The Academy",
+    "url": "https://www.oscars.org/oscars/ceremonies/2017"
+  },
+  {
+    "text": "Roger Deakins received 14 Oscar nominations before winning his first Best Cinematography award for Blade Runner 2049.",
+    "source": "The Academy",
+    "url": "https://www.oscars.org/oscars/ceremonies/2018"
+  },
+  {
+    "text": "Studio Ghibli's Grave of the Fireflies and My Neighbor Totoro were released together as a 1988 double feature in Japan.",
+    "source": "Wikipedia",
+    "url": "https://en.wikipedia.org/wiki/My_Neighbor_Totoro"
+  },
+  {
+    "text": "George Miller filmed Mad Max: Fury Road (2015) using practical stunts and real vehicles across the Namib Desert.",
+    "source": "Wikipedia",
+    "url": "https://en.wikipedia.org/wiki/Mad_Max:_Fury_Road"
+  },
+  {
+    "text": "Aardman Animations won its first Academy Award in 1991 for the clay-animated short Creature Comforts.",
+    "source": "The Academy",
+    "url": "https://www.oscars.org/oscars/ceremonies/1991"
+  },
+  {
+    "text": "Akira (1988) used over 160,000 hand-drawn cels and pre-recorded voice acting, rare for Japanese animation of its era.",
+    "source": "Wikipedia",
+    "url": "https://en.wikipedia.org/wiki/Akira_(1988_film)"
+  },
+  {
+    "text": "Everything Everywhere All at Once (2022) won seven Oscars, including three of the four acting categories in one night.",
+    "source": "The Academy",
+    "url": "https://www.oscars.org/oscars/ceremonies/2023"
+  },
+  {
+    "text": "Michelle Yeoh became the first Asian woman to win the Academy Award for Best Actress in 2023.",
+    "source": "The Academy",
+    "url": "https://www.oscars.org/oscars/ceremonies/2023"
+  },
+  {
+    "text": "Gregg Toland built custom ceilings onto sets for Citizen Kane (1941) so cameras could shoot from dramatic low angles.",
+    "source": "Wikipedia",
+    "url": "https://en.wikipedia.org/wiki/Citizen_Kane"
+  },
+  {
+    "text": "The first 3D feature film, The Power of Love, premiered in Los Angeles in 1922 using red-and-green anaglyph glasses.",
+    "source": "Wikipedia",
+    "url": "https://en.wikipedia.org/wiki/The_Power_of_Love_(film)"
+  },
+  {
+    "text": "Alfred Hitchcock shot Rope (1948) in ten-minute takes—one full 35mm film reel—to simulate a single continuous shot.",
+    "source": "Wikipedia",
+    "url": "https://en.wikipedia.org/wiki/Rope_(film)"
+  },
+  {
+    "text": "Abel Gance's 1927 silent epic Napoléon used three synchronized projectors to create an ultra-wide triptych screen.",
+    "source": "Wikipedia",
+    "url": "https://en.wikipedia.org/wiki/Napol%C3%A9on_(1927_film)"
+  }
+]
