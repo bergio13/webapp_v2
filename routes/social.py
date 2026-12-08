@@ -236,7 +236,7 @@ def _ranked_discover_items(snapshot, history, watch_items, media="all", genre=""
     ranking_key = fingerprint(
         history, watch_items, [snapshot["version"], media, genre, strategy, ranking_version]
     )
-    key = f"discover:v2:{current_user.id}:{ranking_key}"
+    key = f"discover:v3:{current_user.id}:{ranking_key}"
     result = cache.get(key)
     if result is None:
         if strategy == "graph":
@@ -297,13 +297,189 @@ def discover_map():
         ranking_key = fingerprint(history, watch_items, [snapshot["version"], candidates])
     else:
         candidates, ranking_key = _ranked_discover_items(snapshot, history, watch_items)
-    key = f"discover-map:v4:{current_user.id}:{preview}:{ranking_key}"
+    key = f"discover-map:v10:{current_user.id}:{preview}:{ranking_key}"
     result = cache.get(key)
     if result is None:
         result = build_map(snapshot, history, candidates, watch_items)
         result["preview"] = preview
         cache.set(key, result, timeout=600)
     return jsonify(result)
+
+
+@social_bp.route("/api/discover/geodesic")
+@login_required
+@limiter.limit("120 per hour", key_func=_get_limiter_user_key)
+def discover_geodesic():
+    from database import get_or_create_personal_watchlist, get_watchlist_items
+    from services.latent_observatory import compute_geodesic
+
+    source_id = (request.args.get("from") or "").strip()
+    target_id = (request.args.get("to") or "").strip()
+    if not source_id or not target_id:
+        return jsonify(error="Both 'from' and 'to' film IDs are required"), 400
+    try:
+        steps = int(request.args.get("steps", 7))
+    except ValueError:
+        return jsonify(error="Invalid steps parameter"), 400
+
+    snapshot = _discover_snapshot()
+    history = get_movies(current_user.id) or []
+    watchlist = get_or_create_personal_watchlist(current_user.id)
+    watch_items = get_watchlist_items(watchlist["id"]) if watchlist else []
+    result = compute_geodesic(snapshot, history, watch_items, source_id, target_id, steps=steps)
+    if "error" in result:
+        return jsonify(result), 400
+    return jsonify(result)
+
+
+@social_bp.route("/api/discover/semaxis", methods=["POST"])
+@login_required
+@limiter.limit("120 per hour", key_func=_get_limiter_user_key)
+def discover_semaxis():
+    from services.latent_observatory import project_semaxis
+
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict):
+        return jsonify(error="Invalid JSON payload"), 400
+    poles = [str(body.get(k) or "").strip() for k in ("x_neg", "x_pos", "y_neg", "y_pos")]
+    if not all(poles):
+        return jsonify(error="Four pole film IDs (x_neg, x_pos, y_neg, y_pos) are required"), 400
+    node_ids = body.get("node_ids")
+    if node_ids is not None and not isinstance(node_ids, list):
+        return jsonify(error="node_ids must be a list"), 400
+
+    snapshot = _discover_snapshot()
+    result = project_semaxis(snapshot, node_ids, *poles)
+    if "error" in result:
+        return jsonify(result), 400
+    return jsonify(result)
+
+
+@social_bp.route("/api/discover/counterfactual", methods=["POST"])
+@login_required
+@limiter.limit("120 per hour", key_func=_get_limiter_user_key)
+def discover_counterfactual():
+    from services.latent_observatory import evaluate_counterfactual
+
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict):
+        return jsonify(error="Invalid JSON payload"), 400
+    focus_id = str(body.get("focus_id") or "").strip()
+    if not focus_id:
+        return jsonify(error="focus_id is required"), 400
+    muted_anchors = body.get("muted_anchors") or []
+    muted_features = body.get("muted_features") or []
+    if not isinstance(muted_anchors, list) or not isinstance(muted_features, list):
+        return jsonify(error="muted_anchors and muted_features must be lists"), 400
+
+    snapshot = _discover_snapshot()
+    history = get_movies(current_user.id) or []
+    result = evaluate_counterfactual(
+        snapshot, history, focus_id, muted_anchors=muted_anchors, muted_features=muted_features
+    )
+    if "error" in result:
+        return jsonify(result), 400
+    return jsonify(result)
+
+
+@social_bp.route("/api/discover/quick_rate", methods=["POST"])
+@login_required
+@limiter.limit("120 per hour", key_func=_get_limiter_user_key)
+def discover_quick_rate():
+    from datetime import date
+
+    from database import insert_movies, update_movie
+    from services.discovery_service import identity, match_catalog
+    from services.snapshot_index import get_snapshot_index
+
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict):
+        return jsonify(error="Invalid JSON payload"), 400
+
+    raw_rating = body.get("rating")
+    if isinstance(raw_rating, bool) or not isinstance(raw_rating, int) or raw_rating not in (1, 2, 3, 4, 5):
+        return jsonify(error="Rating must be an integer between 1 and 5"), 400
+
+    snapshot = _discover_snapshot()
+    index = get_snapshot_index(snapshot)
+    node_id = str(body.get("id") or "").strip()
+    catalog_item = index.by_id.get(node_id) if node_id else None
+
+    if catalog_item is not None:
+        title = str(catalog_item.get("title") or catalog_item.get("movie") or "").strip()
+        director = str(catalog_item.get("director") or "Unknown").strip() or "Unknown"
+        genre = str(catalog_item.get("genres") or catalog_item.get("genre") or "").strip()
+        raw_year = catalog_item.get("year") or catalog_item.get("p_year")
+        is_tv = identity(catalog_item).startswith("tv:")
+        poster = str(catalog_item.get("poster") or "").strip()
+        if not poster and str(catalog_item.get("poster_path") or "").startswith("/"):
+            poster = f"https://image.tmdb.org/t/p/w500{catalog_item['poster_path']}"
+        if not poster:
+            poster = str(body.get("poster") or "").strip()
+        resolved_id = identity(catalog_item)
+    else:
+        title = str(body.get("title") or "").strip()
+        if not title:
+            return jsonify(error="Title or valid catalog id is required"), 400
+        director = str(body.get("director") or "Unknown").strip() or "Unknown"
+        genre = str(body.get("genres") or body.get("genre") or "").strip()
+        raw_year = body.get("year")
+        is_tv = bool(body.get("is_tv"))
+        poster = str(body.get("poster") or "").strip()
+        resolved_id = node_id or identity({"title": title, "year": raw_year, "is_tv": is_tv})
+
+    try:
+        year_int = int(str(raw_year).strip()[:4]) if raw_year not in (None, "") else None
+    except ValueError:
+        year_int = None
+
+    history = get_movies(current_user.id) or []
+    existing_row = None
+    for row in history:
+        match = match_catalog(row, index.by_id, index.aliases)
+        row_id = identity(match) if match else identity(row)
+        if row_id == resolved_id:
+            existing_row = row
+
+    try:
+        if existing_row is not None and existing_row.get("id") is not None:
+            update_movie(
+                existing_row["id"],
+                current_user.id,
+                existing_row.get("movie") or title,
+                existing_row.get("director") or director,
+                existing_row.get("p_year") or year_int,
+                raw_rating,
+                existing_row.get("poster") or poster or None,
+                existing_row.get("tv_show") if existing_row.get("tv_show") is not None else is_tv,
+            )
+            action = "updated"
+        else:
+            insert_movies(
+                title,
+                director,
+                genre,
+                year_int,
+                date.today().isoformat(),
+                raw_rating,
+                False,
+                is_tv,
+                poster or None,
+                current_user.id,
+                False,
+            )
+            action = "created"
+    except Exception:
+        return jsonify(error="Could not save rating right now"), 500
+
+    cache.clear()
+    return jsonify(
+        success=True,
+        action=action,
+        id=resolved_id,
+        title=title,
+        rating=raw_rating,
+    )
 
 
 @social_bp.route("/api/discover/recommendations")

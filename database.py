@@ -20,9 +20,17 @@ if not SUPABASE_URL or not SUPABASE_KEY:
 client: Client = create_client(SUPABASE_URL, SUPABASE_KEY)
 
 
+_recommendation_client_cache = {"key": None, "client": None}
+
+
 def _recommendation_client():
     service_key = os.environ.get("SUPABASE_SERVICE_ROLE_KEY")
-    return create_client(SUPABASE_URL, service_key) if service_key else client
+    if not service_key:
+        return client
+    if _recommendation_client_cache["key"] != service_key or _recommendation_client_cache["client"] is None:
+        _recommendation_client_cache["key"] = service_key
+        _recommendation_client_cache["client"] = create_client(SUPABASE_URL, service_key)
+    return _recommendation_client_cache["client"]
 
 
 def get_recommendation_state():

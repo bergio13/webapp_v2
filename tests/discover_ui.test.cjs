@@ -1,14 +1,69 @@
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
-const {filterNodes, layoutGraph} = require('../static/js/discover_feed.js');
+const {
+  filterNodes,
+  buildContourField,
+  queryMagneticLens,
+  selectLandmarkPosters
+} = require('../static/js/discover_feed.js');
 const {discoverPage, flush} = require('./discover_fixture.cjs');
 
 const nodes = [
-  {id: 'movie:1', title: 'Solaris', director: 'Andrei Tarkovsky', genres: 'Drama, Science Fiction', is_tv: false},
-  {id: 'movie:2', title: 'Arrival', director: 'Denis Villeneuve', genres: 'Science Fiction, Drama', is_tv: false},
-  {id: 'tv:3', title: 'Dark', director: '', genres: 'Mystery, Drama', is_tv: true}
+  {
+    id: 'movie:1', title: 'Solaris', year: 1972, director: 'Andrei Tarkovsky',
+    genres: 'Drama, Science Fiction', is_tv: false, has_embedding: true,
+    coords: {manifold: [-0.8, 0.5], pca: [-0.9, 0.2], preference: [0.8, -0.9]},
+    rating_contrast: 0.92, model_score: 0.85,
+    nearest_anchors: [],
+    attributions: [{feature: 'all_favorite_top3', label: 'All-time top-3 similarity', group: 'semantic', value: 0.91, contribution: 0.31}]
+  },
+  {
+    id: 'movie:2', title: 'Arrival', year: 2016, director: 'Denis Villeneuve',
+    genres: 'Science Fiction, Drama', is_tv: false, has_embedding: true,
+    coords: {manifold: [-0.4, 0.4], pca: [-0.5, 0.3], preference: [0.7, -0.8]},
+    rating_contrast: 0.86, model_score: 0.78,
+    nearest_anchors: [{id: 'movie:1', title: 'Solaris', similarity: 0.94}],
+    attributions: [
+      {feature: 'positive_kernel', label: 'Positive RBF taste kernel', group: 'semantic', value: 0.88, contribution: 0.29},
+      {feature: 'negative_kernel', label: 'Negative repulsion kernel', group: 'dislike', value: 0.12, contribution: -0.05}
+    ]
+  },
+  {
+    id: 'tv:3', title: 'Dark', year: 2017, director: '',
+    genres: 'Mystery, Drama', is_tv: true, has_embedding: true,
+    coords: {manifold: [0.7, -0.4], pca: [0.8, -0.5], preference: [0.2, -0.4]},
+    rating_contrast: 0.55, model_score: 0.52,
+    nearest_anchors: [{id: 'movie:1', title: 'Solaris', similarity: 0.71}],
+    attributions: [{feature: 'positive_genre_lift', label: 'Positive genre lift', group: 'genre', value: 0.5, contribution: 0.12}]
+  }
 ];
-const links = [{source: 'movie:1', target: 'movie:2', weight: .8}];
+const links = [
+  {source: 'movie:1', target: 'movie:2', weight: 0.85, kind: 'embedding', reason: 'Semantic match · Drama, Science Fiction'}
+];
+
+function payload() {
+  return {
+    nodes: nodes.map((node, i) => ({
+      ...node,
+      tmdb_id: i + 1,
+      poster: 'https://images.test/' + (i + 1) + '.jpg',
+      is_watched: i === 0,
+      rating: i === 0 ? 5 : undefined,
+      is_watchlist: i === 1,
+      feedback_key: i ? node.id : undefined
+    })),
+    links,
+    clusters: [{id: 'cluster-0', label: 'Science Fiction / Drama', representative: 'movie:1', count: 3}],
+    projection: {
+      pca_variance: [48.2, 24.5],
+      pca_poles: {x_neg: {id: 'movie:1', title: 'Solaris'}, x_pos: {id: 'tv:3', title: 'Dark'}},
+      semaxis_presets: [{id: 'principal', label: 'Principal', x_neg: 'movie:1', x_pos: 'tv:3', y_neg: 'movie:2', y_pos: 'movie:1'}],
+      model: {version: 'weight-space-v2', schema: 'rich-history-v1', feature_count: 20}
+    },
+    preview: true,
+    coverage: {watched_total: 1, watched_matched: 1, watched_shown: 1}
+  };
+}
 
 test('filters combine title/director search with exact genre and media matching', () => {
   assert.deepEqual(filterNodes(nodes, 'movie', 'drama', '  TARKOVSKY '), [nodes[0]]);
@@ -18,372 +73,253 @@ test('filters combine title/director search with exact genre and media matching'
   assert.deepEqual(filterNodes(nodes, 'all', 'Science', ''), []);
 });
 
-test('layout is deterministic, finite, and stable when payload node ordering changes', () => {
-  const a = layoutGraph(nodes, links), b = layoutGraph([...nodes].reverse(), links);
-  assert.deepEqual(a, b);
-  for (const point of a.values()) assert.ok(Number.isFinite(point.x) && Number.isFinite(point.y));
-  assert.notEqual(a.get('movie:1').x, a.get('movie:2').x);
-  assert.equal(layoutGraph([], []).size, 0);
-  assert.equal(layoutGraph([nodes[0]], []).size, 1);
+test('contour field extracts smooth positive taste isolines around high-rated landmarks', () => {
+  const field = buildContourField([
+    {x: -0.5, y: 0.2, is_watched: true, rating: 5, rating_contrast: 0.95},
+    {x: -0.4, y: 0.25, is_watched: false, rating_contrast: 0.88},
+    {x: 0.6, y: -0.5, is_watched: true, rating: 1, rating_contrast: 0.1}
+  ], 24);
+  assert.ok(field.levels.some(l => l.kind === 'pos' && l.segments.length >= 4));
+  assert.ok(field.levels.some(l => l.kind === 'neg' && l.segments.length >= 4));
 });
 
-test('layout safely handles missing endpoints and settles a dense 300-title graph', () => {
-  const many = Array.from({length: 300}, (_, i) => ({id: 'movie:' + i}));
-  const edges = many.flatMap((node, i) => [1, 2, 3, 4].map(offset => ({
-    source: node.id, target: many[(i + offset) % many.length].id, weight: .25
-  })));
-  edges.push({source: 'missing', target: many[0].id, weight: 1});
-  const result = layoutGraph(many, edges);
-  assert.equal(result.size, 300);
-  assert.ok([...result.values()].every(p => Number.isFinite(p.x) && Number.isFinite(p.y)));
+test('magnetic lens returns nearest films inside circular radius sorted by distance', () => {
+  const pts = [
+    {node: nodes[0], x: -0.8, y: 0.5},
+    {node: nodes[1], x: -0.4, y: 0.4},
+    {node: nodes[2], x: 0.7, y: -0.4}
+  ];
+  const inside = queryMagneticLens(pts, -0.5, 0.42, 0.45, 5);
+  assert.deepEqual(inside.map(n => n.id), ['movie:2', 'movie:1']);
 });
 
-function payload() {
-  return {nodes: nodes.map((node, i) => ({...node, year: 2000 + i, tmdb_id: i + 1,
-    is_watched: i === 0, is_watchlist: i === 1, feedback_key: i ? node.id : undefined})),
-    links, preview: true, coverage: {watched_total: 1, watched_matched: 1, watched_shown: 1}};
-}
+test('landmark poster selector prevents overlaps and prioritizes selected films', () => {
+  const screenPoints = payload().nodes.map((node, i) => ({node, sx: 200 + i * 5, sy: 200}));
+  const chosen = selectLandmarkPosters(screenPoints, {
+    width: 800, height: 500, zoom: 1, selectedId: 'movie:2',
+    connectedSet: new Set(), geodesicSet: new Set(), topPickSet: new Set(),
+    posterW: 30, posterH: 45
+  });
+  assert.equal(chosen[0].node.id, 'movie:2');
+});
 
-function clusteredPayload() {
-  const data = payload();
-  data.clusters = ['Drama', 'Comedy', 'Science Fiction'].map((label, i) => ({
-    id: 'cluster-' + i, label, representative: 'film:' + i * 4, count: 4
-  }));
-  data.nodes = Array.from({length: 12}, (_, i) => ({
-    id: 'film:' + i, title: 'Film ' + i, genres: data.clusters[Math.floor(i / 4)].label,
-    cluster_id: 'cluster-' + Math.floor(i / 4), poster: 'https://images.test/' + i + '.jpg',
-    is_watched: i % 2 === 0, is_tv: i > 3, tmdb_id: i + 1
-  }));
-  data.links = data.nodes.slice(1).map(node => ({source: 'film:0', target: node.id, weight: .5}));
-  return data;
-}
+test('magnetic lens streams nearby posters into side inspector until a film is locked', async () => {
+  const page = discoverPage(payload()); await flush();
+  await page.lensOnMap([payload().nodes[1], payload().nodes[0]]);
+  assert.equal(page.get('panel-mode').textContent, 'MAGNETIC LENS · 2 IN REGION');
+  assert.match(page.get('selection').textContent, /Arrival/);
+  assert.match(page.get('selection').textContent, /Solaris/);
 
-test('cluster layout keeps neighborhoods separate, finite, and independent of payload order', () => {
-  const data = clusteredPayload();
-  const result = layoutGraph(data.nodes, data.links, data.clusters);
-  assert.deepEqual(result, layoutGraph([...data.nodes].reverse(), data.links, data.clusters));
-  assert.equal(result.clusters.length, 3);
-  for (const group of result.clusters) {
-    for (const member of group.members) {
-      const point = result.get(member.id);
-      assert.ok(Math.hypot(point.x - group.x, point.y - group.y) < group.radius);
+  // Locking a film pauses hover lens streaming and opens the inspector + circuit panel
+  await page.selectOnMap('movie:2');
+  assert.equal(page.get('panel-mode').textContent, 'LOCKED FILM');
+  assert.match(page.get('selection').textContent, /Inspect Circuit · Attribution/);
+  assert.match(page.get('selection').textContent, /Positive RBF taste kernel/);
+});
+
+test('projection switcher transitions across Manifold, PCA, Preference, and custom SemAxis', async () => {
+  const base = payload();
+  const page = discoverPage(base, async (url, options) => {
+    if (url.startsWith('/api/discover/semaxis')) {
+      assert.equal(options.headers['X-CSRFToken'], 'test-csrf');
+      return {
+        ok: true,
+        json: async () => ({
+          coords: {'movie:1': [-1, 0], 'movie:2': [0, 0.5], 'tv:3': [1, -0.5]},
+          axis_cosine: 0.12,
+          poles: {x_neg: {title: 'Solaris'}, x_pos: {title: 'Dark'}, y_neg: {title: 'Arrival'}, y_pos: {title: 'Solaris'}}
+        })
+      };
     }
-    for (const other of result.clusters) if (other.id !== group.id)
-      assert.ok(Math.hypot(group.x - other.x, group.y - other.y) > group.radius + other.radius);
-  }
-});
-
-test('overview groups titles, hides connections, and reveals posters when a neighborhood opens', async () => {
-  const page = discoverPage(clusteredPayload()); await flush();
-  assert.equal(page.get('selection').querySelector('.discover-pick'), null);
-  const regions = page.get('map-clusters').children;
-  assert.equal(regions.length, 3);
-  assert.ok(page.get('map-links').children.every(link => link.style.display === 'none'));
-  assert.ok(page.get('map-nodes').children.some(node => node.style.display === 'none'));
-  const initial = page.get('map-camera').getAttribute('transform');
-  await page.click(regions[0]);
-  assert.notEqual(page.get('map-camera').getAttribute('transform'), initial);
-  assert.match(page.get('selection').textContent, /Drama/);
-  assert.equal(regions[0].getAttribute('aria-pressed'), 'true');
-  const poster = page.get('map-nodes').children[0].querySelector('.discover-node-poster');
-  assert.equal(poster.style.display, '');
-  assert.equal(poster.getAttribute('href'), 'https://images.test/0.jpg');
-  const frame = page.get('map-nodes').children[0].querySelector('.discover-node-poster-frame');
-  assert.equal(frame.style.display, 'none');
-  page.fire(poster, 'load');
-  assert.equal(frame.style.display, '');
-  page.fire(poster, 'error');
-  assert.equal(poster.style.display, 'none');
-  assert.equal(frame.style.display, 'none');
-  await page.click(page.get('fit'));
-  assert.equal(page.get('map-camera').getAttribute('transform'), initial);
-  assert.match(page.get('selection').textContent, /Where to next/);
-  assert.ok(page.get('map-links').children.every(link => link.style.display === 'none'));
-});
-
-test('overview shows the top three unwatched picks in rank order with reasons and watchlist status', async () => {
-  const data = clusteredPayload();
-  data.preview = false;
-  const [watched, second, otherWatched, first, ...rest] = data.nodes;
-  data.nodes = [watched, first, second, otherWatched, ...rest];
-  first.reason = 'Similar to Film 0';
-  first.is_watchlist = true;
-  second.reason = 'Explore this title';
-  const page = discoverPage(data); await flush();
-  const selection = page.get('selection');
-  const picks = () => selection.querySelectorAll('.discover-pick');
-  const titles = () => picks().map(pick => pick.textContent.match(/^Film \d+/)?.[0]);
-  assert.deepEqual(titles(), ['Film 3', 'Film 1', 'Film 5']);
-  assert.match(picks()[0].textContent, /In watchlist.*Similar to Film 0/);
-  assert.doesNotMatch(picks()[1].textContent, /Explore this title/);
-  await page.click(picks()[0]);
-  assert.equal(selection.querySelector('h2').textContent, 'Film 3');
-  await page.click(page.get('fit'));
-  await page.click(page.formats[2]);
-  assert.deepEqual(titles(), ['Film 5', 'Film 7', 'Film 9']);
-  page.get('genre').value = 'Science Fiction'; page.fire(page.get('genre'), 'change');
-  assert.deepEqual(titles(), ['Film 9', 'Film 11']);
-  page.get('search').value = 'Film 11'; page.fire(page.get('search'), 'input');
-  assert.deepEqual(titles(), ['Film 11']);
-  await page.click(page.scopes[1]);
-  assert.equal(picks().length, 0);
-  assert.doesNotMatch(selection.textContent, /Top picks/);
-  assert.equal(page.requests.length, 1);
-});
-
-test('selection reveals at most eight connections and preserves neighborhood positions', async () => {
-  const page = discoverPage(clusteredPayload()); await flush();
-  const node = page.get('map-nodes').children[0], position = node.getAttribute('transform');
-  await page.click(node);
-  assert.equal(page.get('map-links').children.filter(link => link.style.display === '').length, 8);
-  assert.equal(page.get('selection').querySelectorAll('.discover-neighbor').length, 8);
-  assert.match(page.get('status').textContent, /8 connected titles/);
-  const neighbor = page.get('selection').querySelector('.discover-neighbor');
-  await page.click(neighbor);
-  assert.equal(node.getAttribute('transform'), position);
-  assert.notEqual(node.getAttribute('aria-pressed'), 'true');
-});
-
-test('filters update group counts and leave empty neighborhoods for the overview', async () => {
-  const page = discoverPage(clusteredPayload()); await flush();
-  const regions = page.get('map-clusters').children;
-  await page.click(regions[0]);
-  await page.click(page.scopes[1]);
-  assert.match(regions[0].getAttribute('aria-label'), /2 titles/);
-  await page.click(page.formats[2]);
-  assert.equal(regions[0].style.display, 'none');
-  assert.match(page.get('selection').textContent, /Where to next/);
-  assert.ok(regions.slice(1).every(region => region.style.display === ''));
-});
-
-test('SVG posters reject unsafe URLs and neighborhood keyboard controls remain usable', async () => {
-  const data = clusteredPayload(); data.nodes[0].poster = 'javascript:alert(1)';
-  const page = discoverPage(data); await flush();
-  const region = page.get('map-clusters').children[0];
-  page.fire(region, 'keydown', {key: 'Enter'});
-  assert.match(page.get('selection').textContent, /Drama/);
-  const node = page.get('map-nodes').children[0];
-  assert.equal(node.querySelector('.discover-node-poster').getAttribute('href'), undefined);
-  page.fire(node, 'keydown', {key: 'Enter'});
-  page.fire(page.get('map'), 'keydown', {key: 'Escape'});
-  assert.match(page.get('selection').textContent, /Where to next/);
-});
-
-test('watch status combines with media, genre, and search without changing the input', () => {
-  const data = payload().nodes;
-  assert.deepEqual(filterNodes(data, 'all', '', '', 'all'), data);
-  assert.deepEqual(filterNodes(data, 'all', '', '', 'watched'), [data[0]]);
-  assert.deepEqual(filterNodes(data, 'all', '', '', 'unwatched'), [data[1], data[2]]);
-  assert.deepEqual(filterNodes(data, 'movie', 'Drama', 'Villeneuve', 'unwatched'), [data[1]]);
-  assert.deepEqual(filterNodes(data, 'tv', 'Mystery', 'Dark', 'watched'), []);
-  assert.equal(data.length, 3);
-});
-
-test('watch status filters map nodes, links, neighbors, and the grid while preserving positions', async () => {
-  const page = discoverPage(payload()); await flush();
-  const [watched, unwatched] = page.get('map-nodes').children;
-  const position = watched.getAttribute('transform');
-  await page.click(watched);
-  await page.click(page.scopes[1]);
-  assert.match(page.get('count').textContent, /^1 title · 1 watched · 0 to discover/);
-  assert.equal(watched.style.display, '');
-  assert.equal(unwatched.style.display, 'none');
-  assert.equal(watched.getAttribute('transform'), position);
-  assert.equal(page.get('map-links').children[0].style.display, 'none');
-  assert.match(page.get('selection').textContent, /No connections in this view/);
-  assert.equal(page.scopes[1].getAttribute('aria-pressed'), 'true');
-  assert.equal(page.scopes[0].getAttribute('aria-pressed'), 'false');
-  await page.click(page.scopes[2]);
-  assert.match(page.get('selection').textContent, /Where to next/);
-  assert.equal(watched.style.display, 'none');
-  assert.equal(unwatched.style.display, '');
-  await page.click(page.views[1]);
-  assert.equal(page.get('results').children.length, 2);
-  assert.ok(page.get('results').children.every(card => card.textContent.includes('To discover')));
-  await page.click(page.formats[2]);
-  assert.equal(page.get('results').children.length, 1);
-  await page.click(page.scopes[1]);
-  assert.equal(page.get('results').hidden, true);
-  assert.equal(page.get('notice-title').textContent, 'No titles match these filters.');
-  await page.click(page.get('clear'));
-  assert.equal(page.get('results').children.length, 3);
-  assert.equal(page.scopes[0].getAttribute('aria-pressed'), 'true');
-  assert.equal(page.scopes[1].getAttribute('aria-pressed'), 'false');
-  assert.equal(page.scopes[2].getAttribute('aria-pressed'), 'false');
-  assert.equal(page.requests.length, 1);
-});
-
-test('selection highlights neighbors, supports keyboard exploration, and preserves drawer metadata', async () => {
-  const page = discoverPage(payload()); await flush();
-  assert.equal(page.root.getAttribute('aria-busy'), 'false');
-  assert.equal(page.get('map-nodes').children.length, 3);
-  assert.equal(page.get('map-workspace').hidden, false);
-  const first = page.get('map-nodes').children[0];
-  await page.click(first);
-  assert.ok(first.classList.contains('is-selected'));
-  assert.match(page.get('selection').textContent, /Solaris/);
-  assert.match(page.get('selection').textContent, /Arrival/);
-  assert.ok(page.get('map-links').children[0].classList.contains('is-connected'));
-  await page.click(page.get('selection').querySelector('.discover-details'));
-  assert.equal(page.drawers[0].title, 'Solaris');
-  assert.equal(page.drawers[0].tmdb_id, 1);
-  page.fire(first, 'keydown', {key: 'ArrowRight'});
-  assert.match(page.get('selection').textContent, /Arrival/);
-  assert.equal(page.document.activeElement, page.get('map-nodes').children[1]);
-});
-
-test('combined filters and view switching preserve map positions and handle zero matches', async () => {
-  const page = discoverPage(payload()); await flush();
-  const first = page.get('map-nodes').children[0], position = first.getAttribute('transform');
-  page.get('search').value = 'tarkovsky'; page.fire(page.get('search'), 'input');
-  assert.match(page.get('count').textContent, /^1 title ·/);
-  assert.equal(page.get('map-workspace').hidden, false);
-  assert.equal(first.getAttribute('transform'), position);
-  await page.click(page.views[1]);
-  assert.equal(page.get('results').children.length, 1);
-  assert.equal(page.get('results').hidden, false);
-  page.get('genre').value = 'Mystery'; page.fire(page.get('genre'), 'change');
-  assert.equal(page.get('notice-title').textContent, 'No titles match these filters.');
-  await page.click(page.get('clear'));
-  assert.equal(page.get('results').children.length, 3);
-  await page.click(page.formats[2]);
-  assert.equal(page.get('results').children.length, 1);
-  await page.click(page.get('results').querySelector('.discover-card-open'));
-  assert.equal(page.drawers[0].is_tv, true);
-});
-
-test('failed loads expose retry and a map without links offers the grid', async () => {
-  const page = discoverPage(payload(), async () => ({ok: false})); await flush();
-  assert.equal(page.get('retry').hidden, false);
-  assert.equal(page.root.getAttribute('aria-busy'), 'false');
-  page.setFetch(async () => ({ok: true, json: async () => ({...payload(), links: []})}));
-  await page.click(page.get('retry'));
-  assert.equal(page.get('use-grid').hidden, false);
-  await page.click(page.get('use-grid'));
-  assert.equal(page.get('results').children.length, 3);
-  assert.equal(page.get('notice').hidden, true);
-});
-
-test('feedback preserves CSRF and payload, disables repeat submissions, and handles failures', async () => {
-  const page = discoverPage(payload()); await flush();
-  await page.click(page.get('map-nodes').children[1]);
-  const group = page.get('selection').querySelector('.discover-feedback');
-  let finish;
-  page.setFetch(() => new Promise(resolve => { finish = resolve; }));
-  await page.click(group.children[0]);
-  assert.equal(group.children[0].disabled, true);
-  const request = page.requests.at(-1);
-  assert.equal(request.options.headers['X-CSRFToken'], 'test-csrf');
-  assert.deepEqual(JSON.parse(request.options.body), {key: 'movie:2', answer: 'interested'});
-  finish({ok: false}); await flush();
-  assert.match(page.get('status').textContent, /Could not save feedback/);
-  assert.equal(group.children[0].disabled, false);
-});
-
-test('a late load cannot overwrite newer preview results', async () => {
-  const pending = [];
-  const page = discoverPage(payload(), () => new Promise(resolve => pending.push(resolve)));
-  await page.click(page.get('disliked-toggle'));
-  pending[1]({ok: true, json: async () => ({...payload(), nodes: payload().nodes.slice(1)})});
+    return {ok: true, json: async () => base};
+  });
   await flush();
-  assert.match(page.get('count').textContent, /^2 titles/);
-  pending[0]({ok: true, json: async () => payload()}); await flush();
-  assert.match(page.get('count').textContent, /^2 titles/);
-  assert.equal(page.get('disliked-toggle').getAttribute('aria-pressed'), 'true');
+
+  await page.click(page.projections[1]); // PCA
+  assert.equal(page.root.dataset.projection, 'pca');
+  assert.equal(page.obsLog.projections.at(-1).mode, 'pca');
+
+  await page.click(page.projections[2]); // SemAxis
+  assert.equal(page.get('semaxis-bar').hidden, false);
+  assert.equal(page.obsLog.projections.at(-1).mode, 'semaxis');
+  assert.match(page.get('semaxis-ortho').textContent, /0\.12/);
+
+  await page.click(page.projections[3]); // Preference
+  assert.equal(page.get('semaxis-bar').hidden, true);
+  assert.equal(page.obsLog.projections.at(-1).mode, 'preference');
 });
 
-test('catalog titles render as text and rejected poster URLs never become images', async () => {
-  const data = payload(); data.nodes[0].title = '<img src=x onerror=alert(1)>';
-  data.nodes[0].poster = 'javascript:alert(1)';
-  const page = discoverPage(data); await flush(); await page.click(page.views[1]);
-  const card = page.get('results').children[0];
-  assert.equal(card.querySelectorAll('img').length, 0);
-  assert.ok(card.textContent.includes(data.nodes[0].title));
+test('SLERP geodesic bridge fetches waypoints and renders the film-strip tray', async () => {
+  const base = payload();
+  const page = discoverPage(base, async url => {
+    if (url.startsWith('/api/discover/geodesic')) {
+      return {
+        ok: true,
+        json: async () => ({
+          source: 'movie:1',
+          target: 'tv:3',
+          cosine_similarity: 0.42,
+          angular_distance_deg: 65.2,
+          waypoints: [
+            {...base.nodes[0], t: 0, similarity_to_arc: 1},
+            {...base.nodes[1], t: 0.5, similarity_to_arc: 0.91},
+            {...base.nodes[2], t: 1, similarity_to_arc: 1}
+          ]
+        })
+      };
+    }
+    return {ok: true, json: async () => base};
+  });
+  await flush();
+  await page.bridgeOnMap('movie:1', 'tv:3');
+  assert.equal(page.get('geodesic-tray').hidden, false);
+  assert.equal(page.get('geodesic-strip').children.length, 3);
+  assert.match(page.get('geodesic-title').textContent, /65\.2°/);
+  await page.click(page.get('geodesic-close'));
+  assert.equal(page.get('geodesic-tray').hidden, true);
 });
 
-test('map zoom, drag, cancelled touch, and keyboard navigation keep selection deliberate', async () => {
-  const page = discoverPage(payload()); await flush();
-  const map = page.get('map'), camera = page.get('map-camera');
-  const initial = camera.getAttribute('transform');
-  await page.click(page.get('zoom-in'));
-  assert.notEqual(camera.getAttribute('transform'), initial);
-  await page.click(page.get('fit'));
-  assert.equal(camera.getAttribute('transform'), initial);
-  page.fire(map, 'pointerdown', {button: 0, pointerId: 1, clientX: 100, clientY: 100});
-  page.fire(map, 'pointermove', {pointerId: 1, clientX: 200, clientY: 130});
-  page.fire(map, 'pointerup', {pointerId: 1});
-  assert.notEqual(camera.getAttribute('transform'), initial);
-  await page.click(page.get('map-nodes').children[0]);
-  assert.match(page.get('selection').textContent, /Where to next/);
-  page.fire(map, 'pointerdown', {button: 0, pointerId: 2, clientX: 100, clientY: 100});
-  page.fire(map, 'pointercancel', {pointerId: 2});
-  await page.click(page.get('map-nodes').children[0]);
-  assert.match(page.get('selection').textContent, /Where to next/);
-  const node = page.get('map-nodes').children[0];
-  page.fire(node, 'keydown', {key: 'Enter'});
-  assert.match(page.get('selection').textContent, /Solaris/);
-  page.fire(map, 'keydown', {key: 'Escape'});
-  assert.match(page.get('selection').textContent, /Where to next/);
+test('counterfactual ablation sends CSRF POST and renders live score and rank deltas', async () => {
+  const base = payload();
+  const page = discoverPage(base, async (url, options) => {
+    if (url === '/api/discover/counterfactual') {
+      const body = JSON.parse(options.body);
+      assert.equal(body.focus_id, 'movie:2');
+      assert.deepEqual(body.muted_anchors, ['movie:1']);
+      return {
+        ok: true,
+        json: async () => ({
+          focus: {
+            id: 'movie:2',
+            baseline_score: 0.78,
+            ablated_score: 0.41,
+            delta_score: -0.37,
+            baseline_rank: 1,
+            ablated_rank: 6,
+            delta_rank: -5,
+            attributions: [{feature: 'quality', label: 'Bayesian catalog quality', group: 'metadata', value: 0.8, contribution: 0.1}]
+          },
+          top_movers: []
+        })
+      };
+    }
+    return {ok: true, json: async () => base};
+  });
+  await flush();
+  await page.selectOnMap('movie:2');
+  const toggle = page.get('selection').querySelector('.discover-ablation-toggle');
+  await page.click(toggle);
+  assert.match(page.get('selection').textContent, /0\.780 → 0\.410/);
+  assert.match(page.get('selection').textContent, /Rank #1 → #6/);
 });
 
-test('successful feedback stays disabled through refresh and restores its saved state', async () => {
-  const page = discoverPage(payload()); await flush();
-  await page.click(page.get('map-nodes').children[1]);
-  let finish;
-  page.setFetch(async (url, options) => options.method === 'POST' ? {ok: true} :
-    new Promise(resolve => { finish = resolve; }));
-  await page.click(page.get('selection').querySelector('.discover-feedback').children[0]);
-  let group = page.get('selection').querySelector('.discover-feedback');
-  assert.equal(group.children[0].disabled, true);
-  const requestCount = page.requests.length;
-  await page.click(group.children[0]);
-  assert.equal(page.requests.length, requestCount);
-  const saved = payload(); saved.nodes[1].feedback = 'interested';
-  finish({ok: true, json: async () => saved}); await flush();
-  group = page.get('selection').querySelector('.discover-feedback');
-  assert.equal(group.children[0].disabled, false);
-  assert.equal(group.children[0].getAttribute('aria-pressed'), 'true');
-});
-
-test('stacked Map keeps ranked picks above the map and counts active filters', async () => {
+test('recommendations tab shows only unwatched picks, supports lens modes, XSS safety, and jumps into Observatory', async () => {
   const data = payload();
   data.preview = false;
+  data.nodes[1].title = '<img src=x onerror=alert(1)>';
+  data.nodes[1].poster = 'javascript:alert(1)';
   data.nodes[1].reason = 'Similar to Solaris';
   const page = discoverPage(data, null, {stacked: true}); await flush();
-  const picks = page.get('picks-list');
-  const section = page.get('mobile-picks');
-  assert.equal(page.root.dataset.view, 'map');
-  assert.equal(page.get('filters').open, false);
-  assert.equal(section.hidden, false);
-  assert.match(picks.children[0].textContent, /Arrival.*In watchlist.*Similar to Solaris/);
-  assert.equal(picks.children.length, 1);
-  assert.equal(page.get('more-picks').hidden, false);
-  assert.ok(page.get('extra-picks').children.length <= 2);
-  assert.equal(page.get('selection').querySelector('.discover-pick'), null);
-  await page.click(picks.children[0]);
-  assert.equal(page.document.activeElement.textContent, 'Arrival');
-  await page.click(page.formats[2]);
-  assert.match(picks.children[0].textContent, /Dark/);
-  assert.equal(page.get('filter-count').textContent.trim(), '(1)');
-  await page.click(picks.children[0]);
-  assert.equal(page.drawers[0].title, 'Dark');
+  assert.equal(page.get('mobile-picks').hidden, false);
+  assert.match(page.get('picks-list').children[0].textContent, /Similar to Solaris/);
+
+  // Switch to Recommendations tab: strictly unwatched (2 of 3 titles), hides watch-status scope toggle
   await page.click(page.views[1]);
-  assert.equal(section.hidden, true);
-  await page.click(page.views[0]);
-  assert.equal(section.hidden, false);
-  await page.click(page.scopes[1]);
-  assert.equal(section.hidden, true);
-  assert.equal(page.get('filter-count').textContent.trim(), '(2)');
-  await page.click(page.get('clear'));
-  assert.equal(page.get('filter-count').hidden, true);
+  assert.equal(page.get('scopes').hidden, true);
+  assert.equal(page.get('results').children.length, 2);
+  assert.equal(page.get('results').children[0].querySelectorAll('img').length, 0);
+  assert.match(page.get('results').children[0].textContent, /#1.*Similar to Solaris/);
+
+  // Watchlist recommendation filter
+  await page.click(page.recModes[3]);
+  assert.equal(page.get('results').children.length, 1);
+
+  // Clicking "In Observatory" switches back to Observatory tab and locks that film
+  const locateBtn = page.get('results').children[0].querySelector('.discover-card-footer').children[1];
+  await page.click(locateBtn);
+  assert.equal(page.root.dataset.view, 'map');
+  assert.equal(page.get('scopes').hidden, false);
+  assert.equal(page.obsLog.flyNodes.at(-1).id, 'movie:2');
 });
 
-test('stacked picks open the drawer on a map without links and stay hidden in blinded preview', async () => {
-  const data = {...payload(), links: [], preview: false};
-  const page = discoverPage(data, null, {stacked: true}); await flush();
-  assert.equal(page.get('map-workspace').hidden, true);
-  await page.click(page.get('picks-list').children[0]);
-  assert.equal(page.drawers[0].title, 'Arrival');
-  const preview = discoverPage({...data, preview: true}, null, {stacked: true}); await flush();
-  assert.equal(preview.get('mobile-picks').hidden, true);
+test('inline Seen it quick-rate logs rating with CSRF and reloads latent space', async () => {
+  const base = payload();
+  let mapCalls = 0;
+  let ratedBody = null;
+  const page = discoverPage(base, async (url, options) => {
+    if (url === '/api/discover/quick_rate') {
+      assert.equal(options.headers['X-CSRFToken'], 'test-csrf');
+      ratedBody = JSON.parse(options.body);
+      return {ok: true, json: async () => ({success: true, action: 'created', id: ratedBody.id, title: ratedBody.title, rating: ratedBody.rating})};
+    }
+    if (url.startsWith('/api/discover/map')) {
+      mapCalls += 1;
+      const next = payload();
+      if (ratedBody) {
+        const hit = next.nodes.find(n => n.id === ratedBody.id);
+        if (hit) { hit.is_watched = true; hit.rating = ratedBody.rating; }
+      }
+      return {ok: true, json: async () => next};
+    }
+    return {ok: true, json: async () => base};
+  });
+  await flush();
+  await page.click(page.views[1]); // Recommendations tab
+  assert.equal(page.get('results').children.length, 2);
+
+  // Open Seen it? on first card and verify 5 SVG sentiment icons (zero stars)
+  const seenBtn = page.get('results').children[0].querySelector('.discover-seen-btn');
+  await page.click(seenBtn);
+  const rateBtns = page.get('results').children[0].querySelectorAll('.discover-rate-btn');
+  assert.equal(rateBtns.length, 5);
+  assert.equal(rateBtns[0].querySelectorAll('svg').length, 1);
+  assert.doesNotMatch(page.get('results').children[0].textContent, /★/);
+  await page.click(rateBtns[0]);
+  await flush();
+
+  assert.equal(ratedBody.id, 'movie:2');
+  assert.equal(ratedBody.rating, 1);
+  assert.equal(mapCalls, 2);
+  // Newly logged film is immediately removed from unwatched Recommendations
+  assert.equal(page.get('results').children.length, 1);
+});
+
+test('closest vs serendipity produce distinct orderings and In Watchlist shows off-catalog watchlist movies', async () => {
+  const base = payload();
+  base.nodes[1].familiarity_score = 0.92;
+  base.nodes[1].serendipity_score = 0.18;
+  base.nodes[2].familiarity_score = 0.24;
+  base.nodes[2].serendipity_score = 0.87;
+  base.watchlist_nodes = [
+    {
+      id: 'movie:offcat:2025',
+      title: 'Off-Catalog Watchlist Gem',
+      year: 2025,
+      director: 'New Auteur',
+      genres: 'Drama',
+      poster: '',
+      is_tv: false,
+      is_watched: false,
+      is_watchlist: true,
+      in_map: false,
+      model_score: 0.0,
+      reason: 'From your watchlist'
+    }
+  ];
+  const page = discoverPage(base);
+  await flush();
+  await page.click(page.views[1]); // Recommendations tab
+
+  // Closest to Favorites puts movie:2 (familiarity 0.92) first
+  await page.click(page.recModes[1]);
+  assert.match(page.get('results').children[0].textContent, /Arrival/);
+
+  // Serendipity puts tv:3 (serendipity 0.87) first
+  await page.click(page.recModes[2]);
+  assert.match(page.get('results').children[0].textContent, /Dark/);
+
+  // In Watchlist includes off-catalog watchlist item (and hides Locate button for off-map item)
+  await page.click(page.recModes[3]);
+  assert.equal(page.get('results').children.length, 2);
+  assert.match(page.get('results').children[0].textContent, /Off-Catalog Watchlist Gem/);
 });

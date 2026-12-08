@@ -1,8 +1,19 @@
 """A directly authored 12 -> 24 ReLU -> 1 network; no fitting or optimization."""
 
 from collections import Counter
+import hashlib
+import json
+from pathlib import Path
+import threading
 
 import numpy as np
+
+from services.snapshot_index import (
+    SnapshotIndex,
+    normalize_director,
+    normalize_rating,
+    normalize_tokens,
+)
 
 FEATURES = (
     "favorite_max",
@@ -50,7 +61,8 @@ INPUT_WEIGHTS = np.array(
     dtype=np.float64,
 )
 HIDDEN_BIAS = np.array(
-    [0] * 12 + [-0.65, -0.50, -0.60, -0.80, -0.80, -0.85, -1.0, -0.05, -1.0, -1.1, 0, 0]
+    [0] * 12 + [-0.65, -0.50, -0.60, -0.80, -0.80, -0.85, -1.0, -0.05, -1.0, -1.1, 0, 0],
+    dtype=np.float64,
 )
 OUTPUT_WEIGHTS = np.array(
     [
@@ -78,40 +90,64 @@ OUTPUT_WEIGHTS = np.array(
         -0.15,
         0.18,
         0.15,
-    ]
+    ],
+    dtype=np.float64,
 )
 OUTPUT_BIAS = 0.0
 for _array in (INPUT_WEIGHTS, HIDDEN_BIAS, OUTPUT_WEIGHTS):
     _array.setflags(write=False)
 
+_MODEL_LOCK = threading.Lock()
+_MODEL_CACHE = {"key": None, "model": None, "version": None}
+
+
+def _is_rewatch(row):
+    val = row.get("rewatch")
+    if isinstance(val, bool):
+        return val
+    return str(val or "").strip().lower() in ("1", "true", "yes")
+
 
 def model_version():
     """Content hash invalidates caches even when an editor forgets a version bump."""
-    import hashlib
+    model = load_model()
+    with _MODEL_LOCK:
+        if _MODEL_CACHE["model"] is model and _MODEL_CACHE["version"] is not None:
+            return _MODEL_CACHE["version"]
 
-    digest = hashlib.sha256("features-v1:".encode() + ",".join(FEATURES).encode())
+    digest = hashlib.sha256("features-v2:".encode() + ",".join(FEATURES).encode())
     for array in (INPUT_WEIGHTS, HIDDEN_BIAS, OUTPUT_WEIGHTS):
         digest.update(array.astype("<f8").tobytes())
     digest.update(str(OUTPUT_BIAS).encode())
-    model = load_model()
     if model is not None:
         from services.weight_space_features import model_hash
 
         digest.update(model_hash(model).encode())
-        return "weight-space-v2-" + digest.hexdigest()[:16]
-    return "weight-space-v1-" + digest.hexdigest()[:16]
+        ver = "weight-space-v3-" + digest.hexdigest()[:16]
+    else:
+        ver = "weight-space-v1-" + digest.hexdigest()[:16]
+
+    with _MODEL_LOCK:
+        if _MODEL_CACHE["model"] is model:
+            _MODEL_CACHE["version"] = ver
+    return ver
 
 
 def load_model():
-    import json
-    from pathlib import Path
-
     path = Path(__file__).with_name("weight_space_model.json")
     if not path.exists():
         return None
+    stat = path.stat()
+    cache_key = (str(path), stat.st_mtime_ns, stat.st_size)
+    with _MODEL_LOCK:
+        if _MODEL_CACHE["key"] == cache_key and _MODEL_CACHE["model"] is not None:
+            return _MODEL_CACHE["model"]
     from services.weight_space_features import validate_model
 
-    return validate_model(json.loads(path.read_text(encoding="utf-8")))
+    model = validate_model(json.loads(path.read_text(encoding="utf-8")))
+    with _MODEL_LOCK:
+        _MODEL_CACHE.update(key=cache_key, model=model, version=None)
+    return model
 
 
 def forward(features):
@@ -126,81 +162,182 @@ def forward(features):
 
 
 def _genres(item):
-    return {
-        value.strip().casefold()
-        for value in str(item.get("genres") or item.get("genre") or "").split(",")
-        if value.strip()
-    }
+    return normalize_tokens(item.get("genres") or item.get("genre"))
 
 
 def _director(item):
-    value = str(item.get("director") or "").strip().casefold()
-    return "" if value in ("unknown", "unknown director") else value
+    return normalize_director(item.get("director"))
 
 
-def build_features(items, latest, dim, anchors, negatives, profiles):
-    """Build shared-history features; identities and history deduplication belong to the caller."""
-    from services.discovery_service import _vector, identity
+def build_features(
+    items,
+    latest,
+    dim,
+    anchors,
+    negatives,
+    profiles,
+    *,
+    index=None,
+    exclude_self=False,
+):
+    """Build shared-history features using vectorized matrix ops and optional LOO masking."""
+    from services.discovery_service import identity
 
-    by_id = {identity(item): item for item in items}
+    if index is None:
+        index = SnapshotIndex({"items": items, "dimensions": dim})
+
+    n = index.n
+    by_id = index.by_id
+    id_to_index = index.id_to_index
+
     genre_counts = [Counter(), Counter()]
     director_counts = [Counter(), Counter()]
-    counts = [0, 0]
+    counts = [0.0, 0.0]
+    self_group_info = {}  # item_idx -> (group, weight, genres_set, director_str)
+
     for key, row in latest.items():
-        try:
-            rating = float(row.get("rating") or 0)
-        except (ValueError, TypeError):
-            continue
-        if not np.isfinite(rating) or not 0 < rating <= 5:
+        rating = normalize_rating(row.get("rating"))
+        if rating is None:
             continue
         group = 0 if rating >= 4 else 1 if rating <= 2.5 else None
         if group is None:
             continue
-        counts[group] += 1
+        rewatch_boost = 0.35 if (group == 0 and _is_rewatch(row)) else 0.0
+        row_weight = 1.0 + rewatch_boost
+        counts[group] += row_weight
         metadata = dict(by_id.get(key) or {})
         metadata.update({k: v for k, v in row.items() if v not in (None, "")})
-        genre_counts[group].update(_genres(metadata))
+        g_set = _genres(metadata)
+        for g in g_set:
+            genre_counts[group][g] += row_weight
         director = _director(metadata)
         if director:
-            director_counts[group][director] += 1
+            director_counts[group][director] += row_weight
+        if exclude_self and key in id_to_index:
+            self_group_info[id_to_index[key]] = (group, row_weight, g_set, director)
 
-    features = np.zeros((len(items), len(FEATURES)), dtype=np.float64)
+    features = np.zeros((n, len(FEATURES)), dtype=np.float64)
     closest = {}
-    # Bounded counts express confidence, rather than letting long histories inflate scores.
-    confidence = [count / (count + 3) for count in counts]
-    for index, item in enumerate(items):
-        vector = _vector(item, dim) if dim else None
-        if vector is not None:
-            if anchors:
-                sims = np.array([float(vector @ anchor[3]) for anchor in anchors])
-                selected = np.argsort(-sims, kind="stable")[:3]
-                weights = np.array([anchors[i][0] - 3 for i in selected])
-                features[index, 0] = max(0, float(sims[selected[0]]))
-                features[index, 1] = max(0, float(np.average(sims[selected], weights=weights)))
-                closest[index] = anchors[selected[0]][2].get("title") or "a favorite"
-                features[index, 9] = 1
-            if profiles:
-                features[index, 2] = max(0, max(float(vector @ p) for p in profiles))
-            if negatives:
-                features[index, 3] = max(0, max(float(vector @ n[2]) for n in negatives))
-        genres, director = _genres(item), _director(item)
-        for group in (0, 1):
-            features[index, 4 + group] = sum(genre_counts[group][g] for g in genres) / max(
-                1, sum(genre_counts[group].values())
+    if n == 0:
+        return features, closest
+
+    vectors = index.vectors
+    valid = index.valid_mask
+    hub_penalty = 0.35 * index.hub_excess.astype(np.float64) if index.hub_excess.size == n else 0.0
+
+    # Vectorized anchor, profile, and dislike similarities
+    if dim > 0 and np.any(valid):
+        if anchors:
+            anchor_vecs = np.stack([a[3] for a in anchors]).astype(np.float32, copy=False)
+            anchor_weights = np.array(
+                [(a[0] - 3.0) + (0.35 if a[2].get("_rewatch") else 0.0) for a in anchors],
+                dtype=np.float64,
             )
-            count = director_counts[group][director] if director else 0
-            features[index, 6 + group] = count / (count + 2)
-        try:
-            votes = float(item.get("vote_count") or 0)
-            rating = float(item.get("vote_average") or 0)
-            if not np.isfinite([votes, rating]).all() or votes < 0 or not 0 < rating <= 10:
-                raise ValueError("Invalid catalog quality")
-            share = votes / (votes + 250)
-            features[index, 8] = (share * rating + (1 - share) * 6.9) / 10
-        except (TypeError, ValueError, OverflowError):
-            features[index, 8] = 0.69
-        features[index, 10:12] = confidence
-    features = np.clip(features, 0, 1)
+            anchor_ids = [identity(a[2]) for a in anchors]
+            anchor_titles = [a[2].get("title") or a[2].get("movie") or "a favorite" for a in anchors]
+
+            raw_sims = (vectors @ anchor_vecs.T).astype(np.float64)
+            if isinstance(hub_penalty, np.ndarray):
+                raw_sims -= hub_penalty[:, None]
+            raw_sims = np.clip(raw_sims, 0.0, 1.0)
+            raw_sims[~valid] = 0.0
+
+            if exclude_self:
+                for col, aid in enumerate(anchor_ids):
+                    item_idx = id_to_index.get(aid)
+                    if item_idx is not None:
+                        raw_sims[item_idx, col] = -1.0
+
+            k = min(3, raw_sims.shape[1])
+            order = np.argsort(-raw_sims, axis=1, kind="stable")[:, :k]
+            top_sims = np.take_along_axis(raw_sims, order, axis=1)
+            top_valid = top_sims >= 0.0
+            top_sims_clamped = np.where(top_valid, top_sims, 0.0)
+            top_w = np.where(top_valid, anchor_weights[order], 0.0)
+            w_sum = top_w.sum(axis=1)
+
+            has_pos = valid & (w_sum > 0)
+            features[:, 0] = np.where(has_pos, top_sims_clamped[:, 0], 0.0)
+            features[:, 1] = np.divide(
+                (top_sims_clamped * top_w).sum(axis=1),
+                w_sum,
+                out=np.zeros(n, dtype=np.float64),
+                where=has_pos,
+            )
+            features[:, 9] = has_pos.astype(np.float64)
+            for idx in np.flatnonzero(has_pos):
+                closest[int(idx)] = anchor_titles[int(order[idx, 0])]
+
+        if profiles:
+            prof_mat = np.stack(profiles).astype(np.float32, copy=False)
+            prof_sims = (vectors @ prof_mat.T).astype(np.float64)
+            if isinstance(hub_penalty, np.ndarray):
+                prof_sims -= hub_penalty[:, None]
+            features[:, 2] = np.where(valid, np.clip(prof_sims.max(axis=1), 0.0, 1.0), 0.0)
+
+        if negatives:
+            neg_vecs = np.stack([n_row[2] for n_row in negatives]).astype(np.float32, copy=False)
+            neg_sims = (vectors @ neg_vecs.T).astype(np.float64)
+            if isinstance(hub_penalty, np.ndarray):
+                neg_sims -= hub_penalty[:, None]
+            neg_sims = np.clip(neg_sims, 0.0, 1.0)
+            neg_sims[~valid] = 0.0
+            if exclude_self:
+                for col, n_row in enumerate(negatives):
+                    if len(n_row) >= 4 and n_row[3] is not None:
+                        item_idx = id_to_index.get(n_row[3])
+                        if item_idx is not None:
+                            neg_sims[item_idx, col] = 0.0
+            features[:, 3] = neg_sims.max(axis=1)
+
+    # Length-normalized genre overlap & director affinity (fixes multi-genre sum inflation)
+    for group in (0, 1):
+        g_total = float(sum(genre_counts[group].values()))
+        if g_total > 0:
+            # Inverted index accumulation for genre counts
+            g_sum = np.zeros(n, dtype=np.float64)
+            for g_name, g_cnt in genre_counts[group].items():
+                idxs = index.genre_inv.get(g_name)
+                if idxs is not None:
+                    g_sum[idxs] += g_cnt
+            g_lens = np.maximum(1.0, index.genre_plain_sums)
+            # Divide by sqrt(len) to prevent 5-genre blockbusters from getting 5x inflation
+            # while still rewarding strong multi-genre matches over single weak matches.
+            norm_denom = np.sqrt(g_lens) * g_total
+            if exclude_self and self_group_info:
+                totals_arr = np.full(n, g_total, dtype=np.float64)
+                for item_idx, (grp, rw, g_set, _) in self_group_info.items():
+                    if grp == group and g_set:
+                        overlap = len(g_set & index.genres[item_idx])
+                        g_sum[item_idx] = max(0.0, g_sum[item_idx] - rw * overlap)
+                        totals_arr[item_idx] = max(0.0, totals_arr[item_idx] - rw * len(g_set))
+                norm_denom = np.sqrt(g_lens) * totals_arr
+            np.divide(g_sum, norm_denom, out=features[:, 4 + group], where=norm_denom > 0)
+
+        if director_counts[group]:
+            d_cnt_arr = np.zeros(n, dtype=np.float64)
+            for d_name, d_cnt in director_counts[group].items():
+                idxs = index.director_inv.get(d_name)
+                if idxs is not None:
+                    d_cnt_arr[idxs] = d_cnt
+            if exclude_self and self_group_info:
+                for item_idx, (grp, rw, _, d_name) in self_group_info.items():
+                    if grp == group and d_name and d_name == index.directors[item_idx]:
+                        d_cnt_arr[item_idx] = max(0.0, d_cnt_arr[item_idx] - rw)
+            features[:, 6 + group] = d_cnt_arr / (d_cnt_arr + 2.0)
+
+    features[:, 8] = index.quality
+
+    # Confidence scores (with LOO decrement for watched items when exclude_self=True)
+    for group in (0, 1):
+        c_arr = np.full(n, counts[group], dtype=np.float64)
+        if exclude_self and self_group_info:
+            for item_idx, (grp, rw, _, _) in self_group_info.items():
+                if grp == group:
+                    c_arr[item_idx] = max(0.0, c_arr[item_idx] - rw)
+        features[:, 10 + group] = c_arr / (c_arr + 3.0)
+
+    features = np.clip(features, 0.0, 1.0)
     return features, closest
 
 
@@ -224,13 +361,19 @@ def results_from_scores(items, features, closest, scores, contributions):
     return results
 
 
-def score_items(items, latest, dim, anchors, negatives, profiles):
-    features, closest = build_features(items, latest, dim, anchors, negatives, profiles)
+def score_items(items, latest, dim, anchors, negatives, profiles, *, index=None):
+    if index is None:
+        index = SnapshotIndex({"items": items, "dimensions": dim})
+    features, closest = build_features(
+        items, latest, dim, anchors, negatives, profiles, index=index
+    )
     model = load_model()
     if model is not None:
         from services import weight_space_features as rich
 
-        full = rich.enrich_features(items, latest, dim, features, model["normalization"])
+        full = rich.enrich_features(
+            items, latest, dim, features, model["normalization"], index=index
+        )
         scores, contributions = rich.forward(model, rich.selected_features(model, full))
         return rich.results_from_scores(items, full, closest, model, scores, contributions)
     scores, contributions = forward(features)

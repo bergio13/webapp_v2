@@ -377,12 +377,18 @@ def test_signed_in_viewer_can_add_a_movie_and_find_it_in_discover(signed_in_page
     with page.expect_response(lambda response: "/api/discover/map?" in response.url) as reply:
         page.goto(f"{app_url}/discover")
     assert reply.value.ok
+    map_payload = reply.value.json()
+    arrival_node = next(node for node in map_payload["nodes"] if node["title"] == MOVIE["title"])
+    assert arrival_node["is_watched"] is True
     expect(page.get_by_text("Follow your curiosity", exact=True)).to_have_count(0)
-    page.get_by_role("button", name="Grid", exact=True).click()
-    watched_card = page.get_by_role("article").filter(
-        has=page.get_by_role("button", name="View Arrival details")
-    )
-    expect(watched_card.get_by_text("Watched", exact=True)).to_be_visible()
+    page.locator("#discover-search").fill(MOVIE["title"])
+    expect(page.locator("#discover-count")).to_contain_text("1 watched")
+    page.get_by_role("button", name="Recommendations", exact=True).click()
+    expect(
+        page.get_by_role("article").filter(
+            has=page.get_by_role("button", name="View Arrival details")
+        )
+    ).to_have_count(0)
 
 
 def choose_watch_title(page, query, result):

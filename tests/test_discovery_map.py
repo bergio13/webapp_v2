@@ -46,7 +46,11 @@ def test_map_bounds_landmarks_and_discoveries_without_exposing_vectors(app_modul
         assert link["source"] in ids and link["target"] in ids
         assert link["source"] != link["target"] and 0 < link["weight"] <= 1
         pairs.add(tuple(sorted((link["source"], link["target"]))))
-    assert len(pairs) == len(data["links"]) <= 1200
+    assert len(pairs) == len(data["links"]) <= 900
+    assert all(
+        link.get("kind") in {"director", "embedding", "genre"} and isinstance(link.get("reason"), str) and link["reason"]
+        for link in data["links"]
+    )
     assert data == build_map({"items": items, "dimensions": 2, "version": "test"}, history, items)
 
 
@@ -268,6 +272,11 @@ def test_discover_page_has_shared_theme_and_accessible_controls(app_module):
     assert 'data-scope="watched" aria-pressed="false">Watched</button>' in html
     assert 'data-scope="unwatched" aria-pressed="false">To discover</button>' in html
     assert 'aria-label="Film similarity map"' in html
+    assert 'aria-label="Projection space"' in html
+    assert 'data-projection="manifold" aria-pressed="true"' in html
+    assert 'data-projection="semaxis" aria-pressed="false"' in html
+    assert '<canvas id="discover-map"' in html
+    assert 'id="discover-lens-toggle"' in html and 'id="discover-contours-toggle"' in html
     assert 'id="discover-status" role="status" aria-live="polite"' in html
     assert "Films and series inspired by your favorites" not in html
     assert 'href="/discover" aria-current="page"' in html
