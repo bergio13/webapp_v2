@@ -34,3 +34,11 @@ class Config:
     # ------------------------------------------------------------------ urls
     RENDER_EXTERNAL_URL = os.environ.get("RENDER_EXTERNAL_URL")
     BASE_URL = os.environ.get("BASE_URL")
+
+    # ---------------------------------------------------------- cinema trivia
+    CINEMA_TRIVIA_LIVE_FETCH = os.environ.get("CINEMA_TRIVIA_LIVE_FETCH", "true").lower() in (
+        "true",
+        "1",
+        "yes",
+    )
+    CINEMA_TRIVIA_TIMEOUT = float(os.environ.get("CINEMA_TRIVIA_TIMEOUT", "2.5"))

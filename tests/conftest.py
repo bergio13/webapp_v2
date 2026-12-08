@@ -65,6 +65,7 @@ def pytest_configure(config):
     patch.setenv("FLASK_SECRET_KEY", "test-secret")
     patch.setenv("TMDB_API_KEY", "test-tmdb")
     patch.setenv("OPENROUTER_API_KEY", "test-openrouter-key")
+    patch.setenv("CINEMA_TRIVIA_LIVE_FETCH", "false")
     patch.delenv("GEMINI_API_KEY", raising=False)
     patch.delenv("OPENROUTER_SETTINGS_FILE", raising=False)
     patch.delenv("RENDER_EXTERNAL_URL", raising=False)
