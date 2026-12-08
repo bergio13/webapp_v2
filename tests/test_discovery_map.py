@@ -281,3 +281,51 @@ def test_discover_page_has_shared_theme_and_accessible_controls(app_module):
     assert 'id="discover-status" role="status" aria-live="polite"' in html
     assert "Films and series inspired by your favorites" not in html
     assert 'href="/discover" aria-current="page"' in html
+
+
+def test_map_builds_without_sklearn_or_scipy(app_module, monkeypatch):
+    import builtins
+    import sys
+
+    from services.discovery_map import build_map
+
+    real_import = builtins.__import__
+
+    def guarded_import(name, *args, **kwargs):
+        if name == "sklearn" or name.startswith("sklearn.") or name == "scipy" or name.startswith("scipy."):
+            raise ImportError(f"Blocked optional dependency in runtime path: {name}")
+        return real_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "__import__", guarded_import)
+    items = [
+        dict(
+            title=f"Film {i}",
+            tmdb_id=i,
+            year=1990 + (i % 35),
+            director=f"Director {i % 15}",
+            genres=["Drama", "Comedy", "Thriller", "Sci-Fi"][i % 4],
+            embedding=[float((i + d) % 7) / 7.0 for d in range(64)],
+        )
+        for i in range(1, 49)
+    ]
+    data = build_map({"version": "no-sklearn", "dimensions": 64, "items": items}, [], items)
+    assert len(data["nodes"]) == 48
+    assert len(data["clusters"]) >= 2
+    assert not any(m.startswith(("sklearn", "scipy")) for m in sys.modules)
+
+
+def test_emeans_recovers_well_separated_clusters_deterministically(app_module):
+    import numpy as np
+
+    from services.discovery_map import _emeans
+
+    rng = np.random.default_rng(7)
+    centers = np.array([[5.0, 0.0, 0.0], [0.0, 5.0, 0.0], [0.0, 0.0, 5.0]], dtype=np.float32)
+    pts = np.vstack([c + rng.normal(0.0, 0.15, (25, 3)).astype(np.float32) for c in centers])
+    labels_a = _emeans(pts, 3, epochs=10, n_init=5, seed=42)
+    labels_b = _emeans(pts, 3, epochs=10, n_init=5, seed=42)
+    assert np.array_equal(labels_a, labels_b)
+    assert len(set(labels_a.tolist())) == 3
+    for group in range(3):
+        group_labels = set(labels_a[group * 25 : (group + 1) * 25].tolist())
+        assert len(group_labels) == 1

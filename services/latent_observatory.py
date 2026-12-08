@@ -5,7 +5,6 @@ embeddings and the authored weight-space circuit ranker. Raw embedding vectors
 are never exposed to clients.
 """
 
-import inspect
 import math
 
 import numpy as np
@@ -212,6 +211,115 @@ def _feature_matrix(nodes, items, dimensions, *, index=None):
     return ordered, matrix
 
 
+def _truncated_svd(centered, max_k):
+    """Compute top-k left singular vectors, singular values, and total variance.
+
+    Uses the smaller (n, n) Gram eigendecomposition when n < d so wide
+    embedding+metadata matrices avoid expensive full (n, d) LAPACK SVD.
+    """
+    n, d = centered.shape
+    if n < d:
+        mat = centered.astype(np.float64, copy=False)
+        gram = mat @ mat.T
+        eigvals, eigvecs = np.linalg.eigh(gram)
+        order = np.argsort(eigvals)[::-1]
+        eigvals = np.maximum(eigvals[order], 0.0)
+        u = eigvecs[:, order]
+        s = np.sqrt(eigvals)
+        total_var = float(np.sum(eigvals))
+    else:
+        u, s, _ = np.linalg.svd(centered.astype(np.float64, copy=False), full_matrices=False)
+        total_var = float(np.sum(s ** 2))
+    k = min(max_k, u.shape[1])
+    u_k = u[:, :k].copy()
+    for col in range(k):
+        anchor = int(np.argmax(np.abs(u_k[:, col])))
+        if u_k[anchor, col] < 0:
+            u_k[:, col] *= -1.0
+    return u_k, s[:k], total_var
+
+
+def _exact_tsne(X, *, perplexity=30.0, init_xy=None, n_iter=200, seed=42):
+    """Lightweight deterministic exact t-SNE in pure NumPy (for N <= ~400 map nodes)."""
+    pts = np.asarray(X, dtype=np.float64)
+    n = pts.shape[0]
+    sq = np.sum(pts * pts, axis=1, keepdims=True)
+    d2 = np.maximum(sq + sq.T - 2.0 * (pts @ pts.T), 0.0)
+    np.fill_diagonal(d2, 0.0)
+
+    target_h = math.log(max(2.0, min(float(perplexity), float(n - 1))))
+    beta = np.ones(n, dtype=np.float64)
+    beta_min = np.full(n, -np.inf, dtype=np.float64)
+    beta_max = np.full(n, np.inf, dtype=np.float64)
+    eye_mask = np.eye(n, dtype=bool)
+
+    for _ in range(25):
+        logits = -d2 * beta[:, None]
+        logits[eye_mask] = -np.inf
+        logits -= np.max(logits, axis=1, keepdims=True)
+        p_row = np.exp(logits)
+        p_row[eye_mask] = 0.0
+        sum_p = np.maximum(p_row.sum(axis=1, keepdims=True), 1e-12)
+        p_row /= sum_p
+        entropy = -np.sum(p_row * np.log(np.maximum(p_row, 1e-12)), axis=1)
+        diff = entropy - target_h
+        too_high = diff > 1e-4
+        too_low = diff < -1e-4
+        if not (np.any(too_high) or np.any(too_low)):
+            break
+        beta_min = np.where(too_high, beta, beta_min)
+        beta_max = np.where(too_low, beta, beta_max)
+        beta = np.where(
+            too_high,
+            np.where(np.isinf(beta_max), beta * 2.0, 0.5 * (beta + beta_max)),
+            np.where(
+                too_low,
+                np.where(np.isinf(beta_min), beta * 0.5, 0.5 * (beta + beta_min)),
+                beta,
+            ),
+        )
+        beta = np.clip(beta, 1e-12, 1e8)
+
+    p = (p_row + p_row.T) / (2.0 * n)
+    p = np.maximum(p, 1e-12)
+    p /= p.sum()
+    p = p.astype(np.float32)
+
+    if init_xy is not None and not np.allclose(init_xy, 0):
+        y = np.asarray(init_xy, dtype=np.float32).copy()
+    else:
+        y = np.random.default_rng(seed).normal(0.0, 1e-4, (n, 2)).astype(np.float32)
+
+    vel = np.zeros_like(y)
+    gains = np.ones_like(y)
+    lr = np.float32(min(200.0, max(50.0, n / 4.0)))
+    exag_end = min(60, n_iter // 3)
+    p_exag = p * np.float32(4.0)
+    one = np.float32(1.0)
+    two = np.float32(2.0)
+    four = np.float32(4.0)
+    zero = np.float32(0.0)
+    eps = np.float32(1e-12)
+
+    for it in range(n_iter):
+        p_cur = p_exag if it < exag_end else p
+        mom = np.float32(0.5 if it < exag_end else 0.8)
+        y_sq = np.sum(y * y, axis=1, keepdims=True)
+        q_num = one / (one + np.maximum(y_sq + y_sq.T - two * (y @ y.T), zero))
+        np.fill_diagonal(q_num, zero)
+        q_sum = float(q_num.sum())
+        q = np.maximum(q_num / np.float32(max(q_sum, 1e-12)), eps)
+        pq = (p_cur - q) * q_num
+        grad = four * (pq.sum(axis=1, keepdims=True) * y - pq @ y)
+        opposite_step = (grad * vel) > 0
+        gains = np.where(opposite_step, gains * np.float32(0.8), gains + np.float32(0.2))
+        gains = np.maximum(gains, np.float32(0.01))
+        vel = mom * vel - lr * (gains * grad)
+        y += vel
+        y -= y.mean(axis=0, keepdims=True)
+    return y.astype(np.float64)
+
+
 def project_embeddings(nodes, items, dimensions, *, index=None):
     """Compute deterministic 2D PCA and PCA-preconditioned t-SNE projections."""
     n = len(nodes)
@@ -230,48 +338,34 @@ def project_embeddings(nodes, items, dimensions, *, index=None):
         pca_variance = [100.0, 0.0]
         tsne_input = matrix
     else:
-        u, s, _ = np.linalg.svd(centered, full_matrices=False)
-        cols = min(2, u.shape[1])
+        u_k, s_k, total_var = _truncated_svd(centered, max_k=24)
+        cols = min(2, u_k.shape[1])
         raw_pca = np.zeros((n, 2), dtype=np.float64)
-        raw_pca[:, :cols] = (u[:, :cols] * s[:cols]).astype(np.float64)
+        raw_pca[:, :cols] = u_k[:, :cols] * s_k[:cols]
         pca_2d = _decollide_coords(_canonicalize_and_scale(raw_pca), min_dist=0.042, iterations=8)
-        total_var = float(np.sum(s.astype(np.float64) ** 2))
         if total_var > 1e-12:
-            v1 = float(s[0] ** 2) / total_var * 100.0 if len(s) >= 1 else 0.0
-            v2 = float(s[1] ** 2) / total_var * 100.0 if len(s) >= 2 else 0.0
+            v1 = float(s_k[0] ** 2) / total_var * 100.0 if len(s_k) >= 1 else 0.0
+            v2 = float(s_k[1] ** 2) / total_var * 100.0 if len(s_k) >= 2 else 0.0
         else:
             v1, v2 = 0.0, 0.0
         pca_variance = [round(v1, 1), round(v2, 1)]
         # PCA preconditioning to top 24 components denoises sparse one-hot metadata and speeds up t-SNE.
-        k_pc = min(24, u.shape[1])
-        tsne_input = (u[:, :k_pc] * s[:k_pc]).astype(np.float32)
+        tsne_input = (u_k * s_k).astype(np.float32)
 
     distinct = len(np.unique(matrix.round(5), axis=0))
     if n >= 8 and distinct >= 4:
-        from sklearn.manifold import TSNE
-
         perplexity = float(min(30.0, max(5.0, (n - 1) / 3.5)))
         init_xy = (pca_2d * 1e-4).astype(np.float32)
-        if np.allclose(init_xy, 0):
-            init_xy = "random"
-        tsne_kwargs = {
-            "n_components": 2,
-            "perplexity": perplexity,
-            "init": init_xy,
-            "learning_rate": "auto",
-            "random_state": 42,
-            "method": "barnes_hut" if n > 40 else "exact",
-        }
-        sig = inspect.signature(TSNE.__init__).parameters
-        if "max_iter" in sig:
-            tsne_kwargs["max_iter"] = 250
-        else:
-            tsne_kwargs["n_iter"] = 250
         try:
-            raw_tsne = TSNE(**tsne_kwargs).fit_transform(tsne_input)
-            manifold_2d = _decollide_coords(
-                _canonicalize_and_scale(raw_tsne), min_dist=0.058, iterations=12
+            raw_tsne = _exact_tsne(
+                tsne_input, perplexity=perplexity, init_xy=init_xy, n_iter=200, seed=42
             )
+            if np.isfinite(raw_tsne).all():
+                manifold_2d = _decollide_coords(
+                    _canonicalize_and_scale(raw_tsne), min_dist=0.058, iterations=12
+                )
+            else:
+                manifold_2d = pca_2d.copy()
         except Exception:
             manifold_2d = pca_2d.copy()
     else:

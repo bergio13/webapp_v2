@@ -6,7 +6,7 @@ from collections import Counter
 import numpy as np
 
 from services.discovery_service import _vector, identity, match_catalog
-from services.latent_observatory import explain_map_nodes, project_embeddings
+from services.latent_observatory import _truncated_svd, explain_map_nodes, project_embeddings
 from services.recommendation_graph import build_movie_graph
 from services.snapshot_index import get_snapshot_index
 
@@ -60,11 +60,140 @@ def _link_metadata(node_a, node_b, vec_a, vec_b):
     return "embedding", "Semantic neighbor"
 
 
+def _emeans(data, k, *, epochs=10, n_init=5, tau=0.1, eps=0.1, seed=42):
+    """Deterministic pure-NumPy e-means clustering (arXiv:2611.09501v1).
+
+    Implements Algorithm 1 from "e-means: outperforming k-means (in one-tenth the epochs)":
+    - Mini-batch EMA updates on cluster counts N_j and sums S_j (Eqs. 2-4)
+    - Cosine-annealed step size alpha(t) from alpha_0 to eps * alpha_0 (Eq. 5)
+    - Automatic batch size B and peak step alpha_0 from the paper's scaling laws (Eqs. 6-7)
+    - Dead-cluster revival every 5 batches via BF16-epsilon donor splitting (Appendix H.1, Eq. 8)
+    - Last-epoch-mean finalization for minimum training MSE (Section 3.2)
+    """
+    x = np.asarray(data, dtype=np.float32)
+    n, d = x.shape
+    if k <= 1 or n <= 1:
+        return np.zeros(n, dtype=int)
+
+    # Scaling laws (Section 3.3, Eqs. 6-7, Table 2)
+    b_raw = 0.035 * (k ** 0.13) * (n ** 0.88) * (epochs ** 0.81)
+    batch_size = min(n, max(1, 1 << max(0, round(math.log2(max(b_raw, 1.0))))))
+    if batch_size >= n and n >= 4:
+        batch_size = max(1, 1 << max(0, int(math.log2(n // 2))))
+    batches_per_epoch = max(1, n // batch_size)
+    total_steps = epochs * batches_per_epoch
+
+    alpha0 = min(
+        0.824 * (k ** -0.46) * (batch_size ** 0.90) * (n ** -0.45) * (epochs ** -0.11),
+        1.0,
+    )
+
+    # BF16 machine epsilon (2^-7) alternating multiplicative perturbation (Eq. 8)
+    delta = np.float32(2.0 ** -7)
+    signs = np.where((np.arange(d) & 1) == 0, np.float32(1.0), np.float32(-1.0))
+    pert_plus = np.float32(1.0) + delta * signs
+    pert_minus = np.float32(1.0) - delta * signs
+
+    rng = np.random.default_rng(seed)
+    x_sq_full = np.sum(x * x, axis=1, keepdims=True)
+    best_labels = np.zeros(n, dtype=int)
+    best_mse = float("inf")
+
+    for _ in range(n_init):
+        init_idx = rng.choice(n, size=k, replace=(n < k))
+        counts = np.full(k, 1e-10, dtype=np.float64)
+        sums = x[init_idx].astype(np.float64) * counts[:, None]
+
+        step = 0
+        last_epoch_labels = np.zeros(n, dtype=int)
+
+        for epoch in range(epochs):
+            perm = rng.permutation(n)
+            is_last = epoch == epochs - 1
+            limit = n if is_last else batches_per_epoch * batch_size
+
+            for start in range(0, limit, batch_size):
+                batch_idx = perm[start : min(limit, start + batch_size)]
+                batch = x[batch_idx]
+
+                # Cosine schedule on step size alpha = 1 - gamma (Eq. 5)
+                progress = min(step, max(total_steps - 1, 0)) / max(total_steps, 1)
+                alpha = alpha0 * (eps + (1.0 - eps) * 0.5 * (1.0 + math.cos(math.pi * progress)))
+                gamma = 1.0 - alpha
+                step += 1
+
+                # Centroids read off as S_j / N_j (Eq. 4)
+                centroids = (sums / np.maximum(counts[:, None], 1e-12)).astype(np.float32)
+                b_sq = np.sum(batch * batch, axis=1, keepdims=True)
+                c_sq = np.sum(centroids * centroids, axis=1)[None, :]
+                dists = np.maximum(b_sq + c_sq - 2.0 * (batch @ centroids.T), 0.0)
+                assign = np.argmin(dists, axis=1)
+
+                if is_last:
+                    last_epoch_labels[batch_idx] = assign
+
+                # Batch counts & sums (Eq. 3) and EMA update (Eq. 2)
+                b_counts = np.bincount(assign, minlength=k).astype(np.float64)
+                b_sums = np.zeros((k, d), dtype=np.float64)
+                np.add.at(b_sums, assign, batch.astype(np.float64))
+
+                counts = gamma * counts + alpha * b_counts
+                sums = gamma * sums + alpha * b_sums
+
+                # Dead-cluster revival every 5 batches (Appendix H.1, Eq. 8)
+                if step % 5 == 0:
+                    threshold = tau * float(counts.mean())
+                    dead = np.flatnonzero(counts < threshold)
+                    if dead.size > 0:
+                        alive = np.flatnonzero(counts >= threshold)
+                        if alive.size > 0:
+                            n_revive = min(dead.size, alive.size)
+                            weights = np.maximum(counts[alive], 0.0)
+                            w_sum = float(weights.sum())
+                            if w_sum > 0:
+                                donors = rng.choice(
+                                    alive, size=n_revive, replace=False, p=weights / w_sum
+                                )
+                            else:
+                                donors = rng.choice(alive, size=n_revive, replace=False)
+                            for dead_j, donor_j in zip(dead[:n_revive], donors):
+                                donor_c = (sums[donor_j] / max(counts[donor_j], 1e-12)).astype(
+                                    np.float32
+                                )
+                                if float(np.linalg.norm(donor_c)) > 1e-8:
+                                    child_dead = donor_c * pert_plus
+                                    child_donor = donor_c * pert_minus
+                                else:
+                                    child_dead = delta * signs
+                                    child_donor = -delta * signs
+                                half_n = 0.5 * counts[donor_j]
+                                counts[dead_j] = half_n
+                                counts[donor_j] = half_n
+                                sums[dead_j] = child_dead.astype(np.float64) * half_n
+                                sums[donor_j] = child_donor.astype(np.float64) * half_n
+
+        # Last-epoch-mean finalization (Section 3.2, Algorithm 1 line 12)
+        final_centroids = (sums / np.maximum(counts[:, None], 1e-12)).astype(np.float32)
+        for j in range(k):
+            mask = last_epoch_labels == j
+            if np.any(mask):
+                final_centroids[j] = x[mask].mean(axis=0)
+
+        c_sq = np.sum(final_centroids * final_centroids, axis=1)[None, :]
+        all_dists = np.maximum(x_sq_full + c_sq - 2.0 * (x @ final_centroids.T), 0.0)
+        labels = np.argmin(all_dists, axis=1)
+        mse = float(all_dists[np.arange(n), labels].mean())
+        if mse < best_mse:
+            best_mse = mse
+            best_labels = labels.copy()
+
+    return best_labels
+
+
 def _cluster_titles(nodes, items, dimensions, *, index=None):
     """Group similar catalog features; labels describe the actual member genres."""
     if not nodes:
         return []
-    from sklearn.cluster import KMeans
 
     ordered = sorted(range(len(nodes)), key=lambda index: nodes[index]["id"])
     genres = [
@@ -97,15 +226,14 @@ def _cluster_titles(nodes, items, dimensions, *, index=None):
     features /= np.maximum(norms, np.float32(1e-8))
     distinct = len(np.unique(features.round(5), axis=0))
     count = min(8, max(1, round(math.sqrt(len(nodes) / 6))), distinct)
-    # SVD-precondition high-dimensional combined matrices before KMeans (~3x faster, cleaner clusters)
+    # SVD-precondition high-dimensional combined matrices before e-means clustering
     cluster_space = features
     if features.shape[1] > 24 and len(nodes) > 24:
         centered = features - features.mean(axis=0, keepdims=True)
-        u, s, _ = np.linalg.svd(centered, full_matrices=False)
-        k_svd = min(24, u.shape[1])
-        cluster_space = u[:, :k_svd] * s[:k_svd]
+        u_k, s_k, _ = _truncated_svd(centered, max_k=24)
+        cluster_space = (u_k * s_k).astype(np.float32)
     labels = (
-        KMeans(n_clusters=count, random_state=42, n_init=5, max_iter=100).fit_predict(cluster_space)
+        _emeans(cluster_space, count, epochs=10, n_init=5, seed=42)
         if count > 1
         else np.zeros(len(nodes), dtype=int)
     )
@@ -193,6 +321,7 @@ def build_map(snapshot, history, recommendations, watchlist=()):
         watch_keys.add(w_key)
         matched_watchlist.append((w_key, row, match))
 
+    dimensions = snapshot.get("dimensions", 0)
     graph_items, nodes = [], []
 
     def append(item, watched=False, row=None):
@@ -202,6 +331,12 @@ def build_map(snapshot, history, recommendations, watchlist=()):
         director = item.get("director") or logged.get("director") or ""
         genres = item.get("genres") or item.get("genre") or logged.get("genre") or ""
         graph_items.append(dict(source, director=director, genres=genres))
+        cat_idx = index.id_to_index.get(key)
+        has_embedding = (
+            bool(index.valid_mask[cat_idx])
+            if cat_idx is not None
+            else (_vector(source, dimensions) is not None)
+        )
         node = {
             "id": key,
             "title": item.get("title") or item.get("movie") or "Untitled",
@@ -213,7 +348,7 @@ def build_map(snapshot, history, recommendations, watchlist=()):
             "is_tv": key.startswith("tv:"),
             "is_watched": watched,
             "is_watchlist": bool(item.get("is_watchlist") or key in watch_keys),
-            "has_embedding": _vector(source, snapshot.get("dimensions", 0)) is not None,
+            "has_embedding": has_embedding,
         }
         if row is not None:
             node["rating"] = _rating(row)
@@ -240,7 +375,6 @@ def build_map(snapshot, history, recommendations, watchlist=()):
         count += 1
         if count == 200:
             break
-    dimensions = snapshot.get("dimensions", 0)
     graph = build_movie_graph(graph_items, dimensions, neighbors=3)
     vectors = [
         index.vectors[cat_i]
