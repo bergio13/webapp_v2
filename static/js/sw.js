@@ -1,16 +1,16 @@
 /** Kineto service worker. Cache the offline page and public assets. */
 
-const CACHE_NAME_STATIC = "kineto-static-v1.0.3";
+const CACHE_NAME_STATIC = "kineto-static-v1.0.4";
 const CACHE_NAME_IMAGES = "kineto-images-v1.0.1";
 const OFFLINE_URL = new URL("/offline", self.location.origin).href;
 
 const PRECACHE_ASSETS = [
   "/manifest.json",
-  "/static/css/style.css?v=5.17",
+  "/static/css/style.css?v=5.18",
   "/static/css/partials/_tokens.css?v=5.8",
   "/static/css/partials/_base.css?v=5.15",
   "/static/css/partials/_nav.css?v=5.14",
-  "/static/css/partials/_components.css?v=5.15",
+  "/static/css/partials/_components.css?v=5.16",
   "/static/css/partials/_pages.css?v=5.9",
   "/static/css/partials/_analytics.css?v=5.15",
   "/static/css/partials/_themes.css",
