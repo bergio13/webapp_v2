@@ -666,7 +666,12 @@ def recommend_swap():
 @social_bp.route("/api/watchlist/add_ajax", methods=["POST"])
 @login_required
 def watchlist_add_ajax():
-    from database import add_to_watchlist, get_or_create_personal_watchlist
+    from database import (
+        add_to_watchlist,
+        get_or_create_personal_watchlist,
+        get_or_create_shared_watchlist,
+        get_user_by_id,
+    )
     from services import tmdb_service
     from utils import clean_and_format, clean_and_capitalize_name
 
@@ -675,6 +680,8 @@ def watchlist_add_ajax():
     manual_director = (data.get("director") or "").strip()
     year = data.get("year") or ""
     tv_show = "1" if (data.get("media_type") or "") == "tv" else "0"
+    provided_poster = (data.get("poster") or "").strip()
+    raw_friend_id = data.get("friend_id")
 
     if not title:
         return jsonify({"error": "Title required"}), 400
@@ -682,24 +689,40 @@ def watchlist_add_ajax():
     if manual_director:
         manual_director = clean_and_capitalize_name(manual_director)
 
+    friend_id = None
+    if raw_friend_id not in (None, ""):
+        try:
+            friend_id = int(raw_friend_id)
+        except (TypeError, ValueError):
+            return jsonify({"error": "Invalid friend_id"}), 400
+        if not get_user_by_id(friend_id):
+            return jsonify({"error": "Friend not found"}), 404
+
     try:
-        if tv_show == "1":
-            details = tmdb_service.get_tv_details(title, year, 1, manual_director)
-        else:
-            details = tmdb_service.get_movie_details(title, year, manual_director)
-
-        if details:
-            poster = details.get("poster") or "https://via.placeholder.com/200x300?text=No+Poster"
-            director = details.get("director") or manual_director or "Unknown"
-            title = details.get("title") or title
-        else:
-            poster = "https://via.placeholder.com/200x300?text=No+Poster"
+        if provided_poster and "placeholder" not in provided_poster and "placehold.co" not in provided_poster:
+            poster = provided_poster
             director = manual_director or "Unknown"
+        else:
+            if tv_show == "1":
+                details = tmdb_service.get_tv_details(title, year, 1, manual_director)
+            else:
+                details = tmdb_service.get_movie_details(title, year, manual_director)
 
-        wl = get_or_create_personal_watchlist(current_user.id)
+            if details:
+                poster = details.get("poster") or provided_poster or "https://via.placeholder.com/200x300?text=No+Poster"
+                director = details.get("director") or manual_director or "Unknown"
+                title = details.get("title") or title
+            else:
+                poster = provided_poster or "https://via.placeholder.com/200x300?text=No+Poster"
+                director = manual_director or "Unknown"
+
+        if friend_id is not None:
+            wl = get_or_create_shared_watchlist(current_user.id, friend_id)
+        else:
+            wl = get_or_create_personal_watchlist(current_user.id)
         if wl:
             add_to_watchlist(wl['id'], current_user.id, title, director, year, poster)
-            return jsonify({"success": True, "title": title})
+            return jsonify({"success": True, "title": title, "shared": friend_id is not None})
         return jsonify({"error": "Failed to access watchlist"}), 500
     except Exception as e:
         return jsonify({"error": str(e)}), 500

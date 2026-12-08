@@ -1,288 +1,713 @@
+{% extends 'base.html' %}
 {% from 'components/_sentiment_badge.html' import render_sentiment_badge %}
-{% extends 'base.html' %} 
-{% block title %}Compare Taste // {{ friend_username }}{% endblock %} 
-{% block body_class %} compare_page_body{% endblock %}
+{% block page_title %}Compare with {{ friend_username }} · Kineto{% endblock %}
+{% block head %}
+{{ super() }}
+<meta name="csrf-token" content="{{ csrf_token() }}" />
+<link rel="stylesheet" href="{{ url_for('static', filename='css/partials/_compare.css', v=1) }}" />
+{% endblock %}
+{% block body_class %} compare_page{% endblock %}
 
 {% block content %}
+{% set score = match_data.match_percent %}
+{% set ring_r = 46 %}
+{% set ring_circ = 289.03 %}
+{% set ring_offset = (ring_circ * (1 - (score / 100.0))) | round(2) %}
+{% set blindspot_total = (match_data.recommendations_for_you | length) + (match_data.recommendations_for_friend | length) %}
+
 <main class="compare-main-shell">
-<div class="compare-page-shell">
-  <!-- Top Navigation & ASCII Bar -->
-  <div class="compare-top-nav">
-    <a href="/friends" class="btn-minimal-action" title="Back to Friends">
-      [ <i class="fa-solid fa-arrow-left"></i> FRIENDS ]
-    </a>
-    <div class="compare-ascii-bar">
-      <span class="ascii-frame">╔═══</span>
-      <span class="ascii-db">TASTE_SYNC_PROTOCOL.db</span>
-      <span class="ascii-sep">::</span>
-      <span class="ascii-user">{{ current_user.username }} vs {{ friend_username }}</span>
-      <span class="ascii-frame">═══╝</span>
+  <!-- 1. MONOGRAPH MATCHUP COVER BAND -->
+  <section class="compare-cover" aria-labelledby="compare-headline">
+    {% if match_data.cover_poster %}
+    <div class="compare-cover-backdrop" style="background-image: url('{{ match_data.cover_poster }}');" aria-hidden="true"></div>
+    {% endif %}
+    <div class="compare-cover-wash" aria-hidden="true"></div>
+
+    <div class="compare-inner compare-cover-grid">
+      <!-- Left: Matchup Identity, Participants & Actions -->
+      <div class="compare-identity-col">
+        <div class="compare-eyebrow-row">
+          <p class="compare-eyebrow">Taste comparison</p>
+          <span class="compare-confidence-pill is-{{ match_data.confidence_tier }}">
+            {% if match_data.confidence_tier == 'high' %}High confidence{% elif match_data.confidence_tier == 'moderate' %}Moderate signal{% else %}Early read{% endif %}
+          </span>
+        </div>
+
+        <h1 id="compare-headline" class="compare-headline">
+          {{ current_user.username }}<span class="compare-headline-amp">&amp;</span>{{ friend_username }}
+        </h1>
+
+        <div class="compare-participants">
+          <div class="compare-participant">
+            <div class="compare-monogram compare-monogram-you" aria-hidden="true">
+              {{ current_user.username[0].upper() if current_user.username else '?' }}
+            </div>
+            <div class="compare-participant-meta">
+              <span class="compare-participant-name">
+                {{ current_user.username }} <span class="compare-role-tag">You</span>
+              </span>
+              <span class="compare-participant-stats">
+                {{ match_data.user_total }} {{ "title" if match_data.user_total == 1 else "titles" }} &middot; {{ match_data.u_avg }}/5 avg
+              </span>
+            </div>
+          </div>
+
+          <span class="compare-participant-divider" aria-hidden="true"></span>
+
+          <div class="compare-participant">
+            <div class="compare-monogram compare-monogram-friend" aria-hidden="true">
+              {{ friend_username[0].upper() if friend_username else '?' }}
+            </div>
+            <div class="compare-participant-meta">
+              <span class="compare-participant-name">{{ friend_username }}</span>
+              <span class="compare-participant-stats">
+                {{ match_data.friend_total }} {{ "title" if match_data.friend_total == 1 else "titles" }} &middot; {{ match_data.f_avg }}/5 avg
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div class="compare-actions">
+          {% if friend_user and friend_user.id %}
+          <a href="{{ url_for('watchlist.shared_watchlist', friend_id=friend_user.id) }}" class="compare-btn compare-btn-primary">
+            <i class="fa-solid fa-bookmark" aria-hidden="true"></i>
+            <span>Shared watchlist</span>
+          </a>
+          {% endif %}
+          <a href="{{ url_for('profile.profile_friend', username=friend_username) }}" class="compare-btn compare-btn-secondary">
+            <i class="fa-solid fa-user" aria-hidden="true"></i>
+            <span>{{ friend_username }}'s profile</span>
+          </a>
+          <a href="{{ url_for('main.lista_user', username=friend_username) }}" class="compare-btn compare-btn-secondary">
+            <i class="fa-solid fa-clapperboard" aria-hidden="true"></i>
+            <span>View library</span>
+          </a>
+          <a href="{{ url_for('social.search_friends') }}" class="compare-btn compare-btn-secondary">
+            <i class="fa-solid fa-arrow-left" aria-hidden="true"></i>
+            <span>Friends</span>
+          </a>
+        </div>
+      </div>
+
+      <!-- Right: Taste Sync Gauge & Signal Breakdown -->
+      <aside class="compare-score-card" aria-label="Taste sync score and signal breakdown">
+        <div class="compare-score-top">
+          <div class="compare-ring-wrap" role="img" aria-label="Taste sync {{ score }} percent">
+            <svg class="compare-ring-svg" viewBox="0 0 108 108" aria-hidden="true">
+              <circle class="compare-ring-track" cx="54" cy="54" r="{{ ring_r }}" />
+              <circle
+                class="compare-ring-fill"
+                cx="54"
+                cy="54"
+                r="{{ ring_r }}"
+                stroke-dasharray="{{ ring_circ }}"
+                stroke-dashoffset="{{ ring_circ }}"
+                data-target-offset="{{ ring_offset }}"
+              />
+            </svg>
+            <div class="compare-ring-center">
+              <span class="compare-ring-value">{{ score }}<span class="compare-ring-pct">%</span></span>
+              <span class="compare-ring-label">Taste sync</span>
+            </div>
+          </div>
+
+          <div class="compare-score-summary">
+            <p class="compare-score-kicker">
+              {{ match_data.shared_count }} shared {{ "title" if match_data.shared_count == 1 else "titles" }}
+            </p>
+            <p class="compare-score-note">{{ match_data.confidence_note }}</p>
+          </div>
+        </div>
+
+        {% if match_data.signals %}
+        <div class="compare-signals-list" aria-label="Similarity signal breakdown">
+          {% for sig in match_data.signals %}
+          <div class="compare-signal-row is-{{ sig.key }}{% if not sig.available %} is-unavailable{% endif %}">
+            <div class="compare-signal-head">
+              <span class="compare-signal-label">{{ sig.label }}</span>
+              <span class="compare-signal-meta">
+                {% if sig.available %}
+                  <strong>{{ sig.score }}%</strong>
+                  <span class="compare-signal-weight">{{ sig.weight_pct }}% wt</span>
+                {% else %}
+                  <span>—</span>
+                {% endif %}
+              </span>
+            </div>
+            <div class="compare-signal-track" aria-hidden="true">
+              <div class="compare-signal-fill" style="width: {{ sig.score if sig.available else 0 }}%;"></div>
+            </div>
+            <span class="compare-signal-detail">{{ sig.detail }}</span>
+          </div>
+          {% endfor %}
+        </div>
+        {% endif %}
+      </aside>
     </div>
-    <div class="compare-friend-links">
-      <a href="/profile/{{ friend_username }}" class="btn-minimal-action" title="View Profile">
-        [ <i class="fa-solid fa-user"></i> PROFILE ]
-      </a>
-      <a href="/list/{{ friend_username }}" class="btn-minimal-action" title="View Library">
-        [ <i class="fa-solid fa-clapperboard"></i> LIST ]
-      </a>
+  </section>
+
+  <!-- 2. INTEGRATED HAIRLINE TAB BAR -->
+  <div class="compare-tabs-shell">
+    <div class="compare-inner">
+      <div class="compare-tabs" role="tablist" aria-label="Comparison sections">
+        <button
+          type="button"
+          id="tab-btn-shared"
+          class="compare-tab-btn"
+          role="tab"
+          aria-selected="true"
+          aria-controls="tab-shared"
+          tabindex="0"
+        >
+          <span>Shared titles</span>
+          <span class="compare-tab-count">{{ match_data.shared_count }}</span>
+        </button>
+
+        <button
+          type="button"
+          id="tab-btn-profile"
+          class="compare-tab-btn"
+          role="tab"
+          aria-selected="false"
+          aria-controls="tab-profile"
+          tabindex="-1"
+        >
+          <span>Taste profile</span>
+        </button>
+
+        <button
+          type="button"
+          id="tab-btn-blindspots"
+          class="compare-tab-btn"
+          role="tab"
+          aria-selected="false"
+          aria-controls="tab-blindspots"
+          tabindex="-1"
+        >
+          <span>Blindspots</span>
+          <span class="compare-tab-count">{{ blindspot_total }}</span>
+        </button>
+      </div>
     </div>
   </div>
 
-  <!-- Matchup Duel Header Card -->
-  <section class="compare-duel-card">
-    <!-- Left: Current User -->
-    <div class="duel-fighter duel-fighter-left">
-      <div class="duel-avatar-wrap">
-        <div class="duel-avatar">
-          <span>{{ current_user.username[0].upper() if current_user.username else '?' }}</span>
+  <!-- 3. WORKSPACE BODY -->
+  <div class="compare-inner compare-workspace">
+    <!-- TAB 1: SHARED TITLES -->
+    <section id="tab-shared" class="compare-tab-pane is-active" role="tabpanel" aria-labelledby="tab-btn-shared">
+      <!-- 4-Column Open Typographic KPI Ledger -->
+      <div class="compare-ledger" aria-label="Key comparison metrics">
+        <div class="compare-ledger-item">
+          <span class="compare-ledger-label">Rating alignment</span>
+          <span class="compare-ledger-value">{{ match_data.rating_similarity }}%</span>
+          <span class="compare-ledger-sub">
+            {% if match_data.shared_count > 0 %}
+              Bias-adjusted across {{ match_data.shared_count }} {{ "title" if match_data.shared_count == 1 else "titles" }}
+            {% else %}
+              No shared titles rated yet
+            {% endif %}
+          </span>
+        </div>
+
+        <div class="compare-ledger-item">
+          <span class="compare-ledger-label">Exact agreement</span>
+          <span class="compare-ledger-value">{{ match_data.agreement_rate }}%</span>
+          <span class="compare-ledger-sub">
+            {% if match_data.shared_count > 0 %}
+              {{ match_data.exact_count }} exact &middot; {{ match_data.close_count }} within 1 tier
+            {% else %}
+              Same sentiment tier
+            {% endif %}
+          </span>
+        </div>
+
+        <div class="compare-ledger-item">
+          <span class="compare-ledger-label">Library overlap</span>
+          <span class="compare-ledger-value">{{ match_data.library_overlap }}%</span>
+          <span class="compare-ledger-sub">
+            {{ match_data.shared_count }} of {{ match_data.overlap_min_total }} in smaller library
+          </span>
+        </div>
+
+        <div class="compare-ledger-item">
+          <span class="compare-ledger-label">Harsher critic</span>
+          <span class="compare-ledger-value">
+            {% if match_data.harsher_critic == 'You' %}You{% elif match_data.harsher_critic == 'Friend' %}{{ friend_username }}{% else %}Balanced{% endif %}
+            {% if match_data.harsher_critic != 'Equal' and match_data.critic_delta > 0 %}
+              <span class="compare-ledger-delta">-{{ match_data.critic_delta }}</span>
+            {% endif %}
+          </span>
+          <span class="compare-ledger-sub">
+            {% if match_data.shared_count > 0 %}
+              Shared avg: {{ match_data.u_shared_avg }} vs {{ match_data.f_shared_avg }}
+            {% else %}
+              Catalog avg: {{ match_data.u_avg }} vs {{ match_data.f_avg }}
+            {% endif %}
+          </span>
         </div>
       </div>
-      <div class="duel-fighter-info">
-        <span class="duel-username">{{ current_user.username }}</span>
-        <span class="duel-subtext">{{ match_data.user_total }} FILMS · {{ match_data.u_avg }}★ AVG</span>
-      </div>
-    </div>
 
-    <!-- Center: Compatibility Gauge (No compatibility tier badges) -->
-    <div class="duel-gauge-center">
-      {% set score = match_data.match_percent %}
-      {% set score_color = '#34d399' if score >= 75 else ('#7eb5c4' if score >= 50 else ('#fbbf24' if score >= 30 else '#f87171')) %}
-      
-      <div class="gauge-ring-wrap" style="--gauge-color: {{ score_color }};">
-        <div class="gauge-ring-inner">
-          <span class="gauge-number">{{ score }}<span class="gauge-pct">%</span></span>
-          <span class="gauge-label">SYNC INDEX</span>
+      {% if match_data.shared_count == 0 %}
+        <div class="compare-empty-state">
+          <h2 class="compare-empty-title">No shared titles logged yet</h2>
+          <p class="compare-empty-copy">
+            Your {{ score }}% taste sync is currently inferred from catalog embeddings, genres, directors, and release eras. Log titles {{ friend_username }} has watched to unlock direct side-by-side comparisons.
+          </p>
+          <a href="{{ url_for('main.lista_user', username=friend_username) }}" class="compare-btn compare-btn-primary">
+            <span>Browse {{ friend_username }}'s library</span>
+          </a>
         </div>
-      </div>
-      <div class="gauge-shared-count">
-        <i class="fa-solid fa-film"></i> {{ match_data.shared_count }} SHARED TITLES
-      </div>
-    </div>
-
-    <!-- Right: Friend -->
-    <div class="duel-fighter duel-fighter-right">
-      <div class="duel-avatar-wrap">
-        <div class="duel-avatar duel-avatar-friend">
-          <span>{{ friend_username[0].upper() if friend_username else '?' }}</span>
-        </div>
-      </div>
-      <div class="duel-fighter-info">
-        <span class="duel-username">{{ friend_username }}</span>
-        <span class="duel-subtext">{{ match_data.friend_total }} FILMS · {{ match_data.f_avg }}★ AVG</span>
-      </div>
-    </div>
-  </section>
-
-  <!-- 4-Metric Cyber Deck -->
-  <section class="compare-metrics-deck">
-    <div class="compare-metric-box">
-      <span class="metric-tag">> TASTE CORRELATION</span>
-      <span class="metric-val metric-val-cyan">{{ match_data.rating_similarity }}%</span>
-      <span class="metric-note">Rating sentiment alignment</span>
-    </div>
-    <div class="compare-metric-box">
-      <span class="metric-tag">> AGREEMENT RATE</span>
-      <span class="metric-val metric-val-green">{{ match_data.agreement_rate }}%</span>
-      <span class="metric-note">Exact identical ratings</span>
-    </div>
-    <div class="compare-metric-box">
-      <span class="metric-tag">> CATALOG OVERLAP</span>
-      <span class="metric-val metric-val-purple">{{ match_data.library_overlap }}%</span>
-      <span class="metric-note">Jaccard common library</span>
-    </div>
-    <div class="compare-metric-box">
-      <span class="metric-tag">> HARSHER CRITIC</span>
-      <div class="metric-val metric-val-gold metric-val-critic">
-        <span class="critic-name">{% if match_data.harsher_critic == 'You' %}YOU{% elif match_data.harsher_critic == 'Friend' %}{{ friend_username | upper }}{% else %}EQUAL{% endif %}</span>
-        {% if match_data.harsher_critic != 'Equal' %}
-          <span class="critic-delta-tag">-{{ match_data.critic_delta }}★</span>
-        {% endif %}
-      </div>
-      <span class="metric-note">
-        {% if match_data.shared_count > 0 %}
-          Shared: {{ match_data.u_shared_avg }}★ vs {{ match_data.f_shared_avg }}★
-        {% else %}
-          Catalog: {{ match_data.u_avg }}★ vs {{ match_data.f_avg }}★
-        {% endif %}
-      </span>
-    </div>
-  </section>
-
-  <!-- Tab Navigation -->
-  <nav class="compare-tabs-nav" role="tablist">
-    <button type="button" class="compare-tab-btn is-active" data-tab="tab-shared" role="tab">
-      [ <i class="fa-solid fa-list-check"></i> SHARED FILMS ({{ match_data.shared_count }}) ]
-    </button>
-    <button type="button" class="compare-tab-btn" data-tab="tab-genres" role="tab">
-      [ <i class="fa-solid fa-chart-simple"></i> GENRE SYNERGY ]
-    </button>
-  </nav>
-
-  <!-- Tab 1: Shared Films with Delta Filter Chips -->
-  <div class="compare-tab-panel is-active" id="tab-shared">
-    {% if match_data.shared_count == 0 %}
-      <div class="compare-empty-state">
-        <i class="fa-solid fa-clapperboard empty-icon"></i>
-        <p class="empty-title">NO SHARED MOVIES YET</p>
-        <p class="empty-sub">Log and rate movies that {{ friend_username }} has also watched to see direct side-by-side breakdowns!</p>
-        <div class="empty-actions">
-          <a href="/list/{{ friend_username }}" class="btn-minimal-action">[ BROWSE {{ friend_username | upper }}'S LIST ]</a>
-        </div>
-      </div>
-    {% else %}
-      <!-- Filter Chips -->
-      <div class="compare-filter-chips">
-        <span class="filter-chip-label">> FILTER:</span>
-        <button type="button" class="compare-chip is-active" data-filter="all">[ ALL ({{ match_data.shared_count }}) ]</button>
-        <button type="button" class="compare-chip" data-filter="exact">[ EXACT MATCH (Δ 0) ]</button>
-        <button type="button" class="compare-chip" data-filter="close">[ CLOSE (Δ 1) ]</button>
-        <button type="button" class="compare-chip" data-filter="debate">[ DEBATED (Δ ≥ 2) ]</button>
-      </div>
-
-      <!-- Movie List -->
-      <div class="compare-movie-list">
-        {% for movie in match_data.shared_movies %}
-          {% set diff = movie.diff %}
-          {% set filter_type = 'exact' if diff == 0 else ('close' if diff == 1 else 'debate') %}
-          
-          <div class="compare-movie-item movie-drawer-trigger"
-               data-diff="{{ diff }}"
-               data-filter-type="{{ filter_type }}"
-               data-movie-title="{{ movie.movie }}"
-               data-movie-year="{{ movie.year }}"
-               data-movie-director="{{ movie.director or '' }}"
-               data-movie-poster="{{ movie.poster or '' }}"
-               data-movie-tv="{{ 'true' if movie.tv_show else 'false' }}"
-               title="Click to view details">
-            
-            <div class="compare-movie-poster-wrap">
-              <img src="{{ movie.poster }}"
-                   class="compare-movie-poster"
-                   alt="{{ movie.movie }}"
-                   loading="lazy"
-                   onerror="this.onerror=null;this.src='https://placehold.co/500x750/0f172a/7eb5c4?text=No+Poster';">
+      {% else %}
+        <!-- Biggest Debate Spotlight -->
+        {% if match_data.top_debate %}
+        {% set deb = match_data.top_debate %}
+        <div class="compare-spotlights">
+          <a
+            href="#"
+            class="compare-spotlight-card is-debate trigger-movie-drawer"
+            data-movie-drawer="true"
+            data-title="{{ deb.movie }}"
+            data-year="{{ deb.year or '' }}"
+            data-director="{{ deb.director or '' }}"
+            data-poster="{{ deb.poster or '' }}"
+            data-tv="{{ '1' if deb.tv_show else '0' }}"
+            data-tmdb-id="{{ deb.tmdb_id or '' }}"
+          >
+            <div class="compare-spotlight-poster">
+              <img src="{{ deb.poster }}" alt="{{ deb.movie }}" loading="lazy" onerror="this.onerror=null;this.style.display='none';" />
             </div>
+            <div class="compare-spotlight-body">
+              <span class="compare-spotlight-kicker">Biggest debate &middot; &Delta;{{ deb.diff }}</span>
+              <span class="compare-spotlight-title">{{ deb.movie }}{% if deb.year %} ({{ deb.year }}){% endif %}</span>
+              <div class="compare-spotlight-ratings">
+                <span class="compare-rating-pair">
+                  <span class="compare-rating-who">You</span>
+                  {{ render_sentiment_badge(deb.u_rating, compact=True) }}
+                </span>
+                <span class="compare-rating-pair">
+                  <span class="compare-rating-who">{{ friend_username }}</span>
+                  {{ render_sentiment_badge(deb.f_rating, compact=True) }}
+                </span>
+              </div>
+            </div>
+          </a>
+        </div>
+        {% endif %}
 
-            <div class="compare-movie-details">
-              <h4 class="compare-movie-title">{{ movie.movie }} <span class="compare-movie-year">({{ movie.year }})</span></h4>
-              {% if movie.director and movie.director != 'unknown' %}
-                <span class="compare-movie-director"><i class="fa-solid fa-video"></i> {{ movie.director }}</span>
-              {% endif %}
-              
-              <div class="compare-ratings-matrix">
-                <div class="compare-rating-col compare-rating-user">
-                  <span class="rating-user-label">YOU:</span>
+        <!-- Filter & Sort Toolbar -->
+        <div class="compare-toolbar">
+          <div class="compare-filter-group" role="group" aria-label="Filter shared titles by rating difference">
+            <button type="button" class="compare-chip is-active" data-filter="all" aria-pressed="true">
+              All ({{ match_data.shared_count }})
+            </button>
+            <button type="button" class="compare-chip" data-filter="exact" aria-pressed="false">
+              Exact ({{ match_data.exact_count }})
+            </button>
+            <button type="button" class="compare-chip" data-filter="close" aria-pressed="false">
+              Close &Delta;1 ({{ match_data.close_count }})
+            </button>
+            <button type="button" class="compare-chip" data-filter="debate" aria-pressed="false">
+              Debated &Delta;2+ ({{ match_data.debate_count }})
+            </button>
+          </div>
+
+          <div class="compare-toolbar-controls">
+            {% if match_data.shared_count > 6 %}
+            <input
+              type="search"
+              id="compare-search-input"
+              class="compare-search-input"
+              placeholder="Filter title or director..."
+              aria-label="Filter shared titles"
+            />
+            {% endif %}
+            <select id="compare-sort-select" class="compare-sort-select" aria-label="Sort shared titles">
+              <option value="closest">Closest agreement</option>
+              <option value="debate">Biggest debates</option>
+              <option value="highest">Highest combined</option>
+              <option value="year">Newest release</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Hairline Shared Titles List -->
+        <div class="compare-movie-list" id="compare-movie-list">
+          {% for movie in match_data.shared_movies %}
+            {% set diff = movie.diff %}
+            {% set filter_type = 'exact' if diff == 0 else ('close' if diff == 1 else 'debate') %}
+            <a
+              href="#"
+              class="compare-movie-row trigger-movie-drawer"
+              data-movie-drawer="true"
+              data-diff="{{ diff }}"
+              data-rating-sum="{{ movie.u_rating + movie.f_rating }}"
+              data-filter-type="{{ filter_type }}"
+              data-title="{{ movie.movie }}"
+              data-year="{{ movie.year or '' }}"
+              data-director="{{ movie.director or '' }}"
+              data-poster="{{ movie.poster or '' }}"
+              data-tv="{{ '1' if movie.tv_show else '0' }}"
+              data-tmdb-id="{{ movie.tmdb_id or '' }}"
+              title="Open {{ movie.movie }} details"
+            >
+              <div class="compare-row-poster">
+                {% if movie.poster %}
+                <img
+                  src="{{ movie.poster }}"
+                  alt="{{ movie.movie }}"
+                  loading="lazy"
+                  onerror="this.onerror=null;this.style.display='none';"
+                />
+                {% endif %}
+              </div>
+
+              <div class="compare-row-info">
+                <h3 class="compare-row-title">
+                  {{ movie.movie }}{% if movie.year %} <span class="compare-row-year">({{ movie.year }})</span>{% endif %}
+                </h3>
+                {% if movie.director and movie.director|lower != 'unknown' %}
+                <span class="compare-row-meta">{{ movie.director }}</span>
+                {% elif movie.genre %}
+                <span class="compare-row-meta">{{ movie.genre }}</span>
+                {% endif %}
+              </div>
+
+              <div class="compare-row-ratings">
+                <span class="compare-rating-pair">
+                  <span class="compare-rating-who">You</span>
                   {{ render_sentiment_badge(movie.u_rating, compact=True) }}
-                </div>
-                <div class="compare-rating-col compare-rating-friend">
-                  <span class="rating-user-label">{{ friend_username | upper }}:</span>
+                </span>
+                <span class="compare-rating-pair">
+                  <span class="compare-rating-who">{{ friend_username }}</span>
                   {{ render_sentiment_badge(movie.f_rating, compact=True) }}
+                </span>
+              </div>
+
+              <div class="compare-delta-col">
+                {% if diff == 0 %}
+                  <span class="compare-delta-pill compare-delta-exact">Exact match</span>
+                {% elif diff >= 2 %}
+                  <span class="compare-delta-pill compare-delta-debate">
+                    {% if movie.u_rating > movie.f_rating %}You +{{ diff }}{% else %}{{ friend_username }} +{{ diff }}{% endif %}
+                  </span>
+                {% elif movie.u_rating > movie.f_rating %}
+                  <span class="compare-delta-pill compare-delta-you">You +{{ diff }}</span>
+                {% else %}
+                  <span class="compare-delta-pill compare-delta-friend">{{ friend_username }} +{{ diff }}</span>
+                {% endif %}
+              </div>
+            </a>
+          {% endfor %}
+        </div>
+        <div id="compare-filter-empty" class="compare-filter-empty" hidden>
+          No shared titles match this filter.
+        </div>
+      {% endif %}
+    </section>
+
+    <!-- TAB 2: TASTE PROFILE (GENRES, DIRECTORS, RELEASE ERAS) -->
+    <section id="tab-profile" class="compare-tab-pane" role="tabpanel" aria-labelledby="tab-btn-profile" hidden>
+      <div class="compare-legend" aria-label="Color legend">
+        <span class="compare-legend-item">
+          <span class="compare-swatch compare-swatch-you" aria-hidden="true"></span>
+          <span>{{ current_user.username }} (You)</span>
+        </span>
+        <span class="compare-legend-item">
+          <span class="compare-swatch compare-swatch-friend" aria-hidden="true"></span>
+          <span>{{ friend_username }}</span>
+        </span>
+      </div>
+
+      <div class="compare-profile-split">
+        <!-- Left: Genre Synergy with Rating Lift -->
+        <section aria-labelledby="compare-genres-heading">
+          <header class="compare-section-head">
+            <div>
+              <p class="compare-section-eyebrow">Genre affinity &amp; lift</p>
+              <h2 id="compare-genres-heading" class="compare-section-title">Genre synergy</h2>
+            </div>
+            <span class="compare-section-aside">Avg score &amp; delta vs personal mean</span>
+          </header>
+
+          {% if match_data.genre_comparison %}
+          <div class="compare-genre-list">
+            {% for g in match_data.genre_comparison %}
+            <div class="compare-genre-row">
+              <div class="compare-genre-head">
+                <span class="compare-genre-name">{{ g.genre }}</span>
+                <span class="compare-genre-vol">{{ g.u_count }} vs {{ g.f_count }} titles</span>
+              </div>
+              <div class="compare-dual-bars">
+                <div class="compare-bar-line">
+                  <span class="compare-bar-who">You</span>
+                  <div class="compare-bar-track">
+                    <div class="compare-bar-fill compare-bar-fill-you" style="width: {{ (g.u_avg / 5.0) * 100 }}%;"></div>
+                  </div>
+                  <span class="compare-bar-val">
+                    {{ g.u_avg }}/5
+                    {% if g.u_lift is defined %}
+                    <span class="compare-lift {% if g.u_lift > 0.05 %}is-pos{% elif g.u_lift < -0.05 %}is-neg{% endif %}">
+                      ({{ '+' if g.u_lift > 0 else '' }}{{ '%.1f'|format(g.u_lift) }})
+                    </span>
+                    {% endif %}
+                  </span>
+                </div>
+                <div class="compare-bar-line">
+                  <span class="compare-bar-who">{{ friend_username }}</span>
+                  <div class="compare-bar-track">
+                    <div class="compare-bar-fill compare-bar-fill-friend" style="width: {{ (g.f_avg / 5.0) * 100 }}%;"></div>
+                  </div>
+                  <span class="compare-bar-val">
+                    {{ g.f_avg }}/5
+                    {% if g.f_lift is defined %}
+                    <span class="compare-lift {% if g.f_lift > 0.05 %}is-pos{% elif g.f_lift < -0.05 %}is-neg{% endif %}">
+                      ({{ '+' if g.f_lift > 0 else '' }}{{ '%.1f'|format(g.f_lift) }})
+                    </span>
+                    {% endif %}
+                  </span>
                 </div>
               </div>
             </div>
+            {% endfor %}
+          </div>
+          {% else %}
+          <div class="compare-empty-state">
+            <h3 class="compare-empty-title">No overlapping genres yet</h3>
+            <p class="compare-empty-copy">Log films across shared genres to compare rating lifts side-by-side.</p>
+          </div>
+          {% endif %}
+        </section>
 
-            <div class="compare-delta-badge-col">
-              {% if diff == 0 %}
-                <span class="delta-badge delta-badge-exact"><i class="fa-solid fa-check"></i> EXACT MATCH</span>
-              {% elif movie.u_rating > movie.f_rating %}
-                <span class="delta-badge delta-badge-user-higher" title="You rated this {{ diff }}★ higher">
-                  Δ {{ diff }}★ (YOU +)
+        <!-- Right: Shared Directors Index -->
+        <section class="compare-profile-side" aria-labelledby="compare-directors-heading">
+          <header class="compare-section-head">
+            <div>
+              <p class="compare-section-eyebrow">Auteur overlap</p>
+              <h2 id="compare-directors-heading" class="compare-section-title">Shared directors</h2>
+            </div>
+            <span class="compare-section-aside">{{ match_data.shared_directors | length }} shown</span>
+          </header>
+
+          {% if match_data.shared_directors %}
+          <ol class="compare-directors-list">
+            {% for d in match_data.shared_directors %}
+            <li class="compare-director-row">
+              <span class="compare-director-left">
+                <span class="compare-director-rank">{{ "%02d"|format(loop.index) }}</span>
+                <span class="compare-director-info">
+                  <span class="compare-director-name">{{ d.director }}</span>
+                  <span class="compare-director-counts">
+                    You: {{ d.u_count }} &middot; {{ friend_username }}: {{ d.f_count }}
+                  </span>
                 </span>
-              {% else %}
-                <span class="delta-badge delta-badge-friend-higher" title="{{ friend_username }} rated this {{ diff }}★ higher">
-                  Δ {{ diff }}★ ({{ friend_username | upper }} +)
-                </span>
+              </span>
+              <span class="compare-director-scores">
+                <span class="compare-score-chip-you" title="Your average">{{ d.u_avg }}</span>
+                <span class="compare-score-chip-friend" title="{{ friend_username }}'s average">{{ d.f_avg }}</span>
+              </span>
+            </li>
+            {% endfor %}
+          </ol>
+          {% else %}
+          <div class="compare-empty-state">
+            <h3 class="compare-empty-title">No shared directors yet</h3>
+            <p class="compare-empty-copy">Once both archives feature films by the same filmmakers, they will appear here.</p>
+          </div>
+          {% endif %}
+        </section>
+      </div>
+
+      <!-- Full-Width Release Eras Comparison -->
+      {% if match_data.era_comparison %}
+      <section class="compare-era-panel" aria-labelledby="compare-eras-heading">
+        <header class="compare-section-head">
+          <div>
+            <p class="compare-section-eyebrow">Catalog timeline</p>
+            <h2 id="compare-eras-heading" class="compare-section-title">Release eras</h2>
+          </div>
+          <span class="compare-section-aside">Share of each archive by decade</span>
+        </header>
+
+        <div class="compare-era-grid">
+          {% for era in match_data.era_comparison %}
+          <div class="compare-era-item">
+            <div class="compare-era-head">
+              <span class="compare-era-label">{{ era.decade }}</span>
+              <span class="compare-era-counts">{{ era.u_count }} vs {{ era.f_count }}</span>
+            </div>
+            <div class="compare-era-bar-row">
+              <div class="compare-bar-track">
+                <div class="compare-bar-fill compare-bar-fill-you" style="width: {{ era.u_pct }}%;"></div>
+              </div>
+              <span class="compare-era-pct">{{ era.u_pct }}%</span>
+            </div>
+            <div class="compare-era-bar-row">
+              <div class="compare-bar-track">
+                <div class="compare-bar-fill compare-bar-fill-friend" style="width: {{ era.f_pct }}%;"></div>
+              </div>
+              <span class="compare-era-pct">{{ era.f_pct }}%</span>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </section>
+      {% endif %}
+    </section>
+
+    <!-- TAB 3: BLINDSPOTS (AFFINITY-RANKED CROSS-RECOMMENDATIONS) -->
+    <section id="tab-blindspots" class="compare-tab-pane" role="tabpanel" aria-labelledby="tab-btn-blindspots" hidden>
+      <div class="compare-blindspots-split">
+        <!-- Left: Friend's favorites you haven't seen -->
+        <section class="compare-blindspots-col" aria-labelledby="blindspots-you-heading">
+          <header class="compare-section-head">
+            <div>
+              <p class="compare-section-eyebrow">Ranked for your taste</p>
+              <h2 id="blindspots-you-heading" class="compare-section-title">From {{ friend_username }}'s favorites</h2>
+            </div>
+            <span class="compare-section-aside">{{ match_data.recommendations_for_you | length }} picks</span>
+          </header>
+
+          {% if match_data.recommendations_for_you %}
+          <div class="compare-blindspot-grid">
+            {% for item in match_data.recommendations_for_you %}
+            <article class="compare-blindspot-card">
+              <a
+                href="#"
+                class="compare-blindspot-link trigger-movie-drawer"
+                data-movie-drawer="true"
+                data-title="{{ item.movie }}"
+                data-year="{{ item.year or item.p_year or '' }}"
+                data-director="{{ item.director or '' }}"
+                data-poster="{{ item.poster or '' }}"
+                data-tv="{{ '1' if item.tv_show else '0' }}"
+                data-tmdb-id="{{ item.tmdb_id or '' }}"
+              >
+                <div class="compare-blindspot-poster">
+                  {% if item.poster %}
+                  <img src="{{ item.poster }}" alt="{{ item.movie }}" loading="lazy" onerror="this.onerror=null;this.style.display='none';" />
+                  {% endif %}
+                  <div class="compare-blindspot-badge">
+                    {{ render_sentiment_badge(item.rating, compact=True) }}
+                  </div>
+                  {% if item.affinity_score %}
+                  <span class="compare-blindspot-fit">{{ item.affinity_score }}% fit</span>
+                  {% endif %}
+                </div>
+                <div class="compare-blindspot-body">
+                  <h3 class="compare-blindspot-title">{{ item.movie }}</h3>
+                  <span class="compare-blindspot-meta">
+                    {{ item.year or item.p_year or '—' }}{% if item.director and item.director|lower != 'unknown' %} &middot; {{ item.director }}{% endif %}
+                  </span>
+                  {% if item.match_reason %}
+                  <span class="compare-blindspot-reason">{{ item.match_reason }}</span>
+                  {% endif %}
+                </div>
+              </a>
+              {% if friend_user and friend_user.id %}
+              <div class="compare-blindspot-foot">
+                <button
+                  type="button"
+                  class="compare-watchlist-btn"
+                  data-title="{{ item.movie }}"
+                  data-director="{{ item.director or '' }}"
+                  data-year="{{ item.year or item.p_year or '' }}"
+                  data-tv="{{ '1' if item.tv_show else '0' }}"
+                  data-poster="{{ item.poster or '' }}"
+                  data-friend-id="{{ friend_user.id }}"
+                >
+                  <i class="fa-solid fa-plus" aria-hidden="true"></i>
+                  <span>Shared watchlist</span>
+                </button>
+              </div>
               {% endif %}
-            </div>
+            </article>
+            {% endfor %}
           </div>
-        {% endfor %}
-      </div>
-    {% endif %}
-  </div>
-
-  <!-- Tab 2: Genre Synergy -->
-  <div class="compare-tab-panel" id="tab-genres">
-    {% if match_data.genre_comparison|length == 0 %}
-      <div class="compare-empty-state">
-        <i class="fa-solid fa-chart-pie empty-icon"></i>
-        <p class="empty-title">NOT ENOUGH GENRE DATA</p>
-        <p class="empty-sub">Log films across multiple genres to compare taste affinities side-by-side!</p>
-      </div>
-    {% else %}
-      <div class="genre-synergy-matrix">
-        {% for g in match_data.genre_comparison %}
-          <div class="genre-synergy-row">
-            <div class="genre-synergy-title-wrap">
-              <span class="genre-synergy-name">{{ g.genre | upper }}</span>
-              <span class="genre-synergy-volume">{{ g.total_count }} total films</span>
-            </div>
-
-            <div class="genre-bars-container">
-              <!-- You -->
-              <div class="genre-bar-item">
-                <span class="genre-bar-user">YOU ({{ g.u_avg }}★ · {{ g.u_count }})</span>
-                <div class="genre-bar-track">
-                  <div class="genre-bar-fill genre-bar-fill-you" style="width: {{ (g.u_avg / 5.0) * 100 }}%;"></div>
-                </div>
-              </div>
-
-              <!-- Friend -->
-              <div class="genre-bar-item">
-                <span class="genre-bar-user">{{ friend_username | upper }} ({{ g.f_avg }}★ · {{ g.f_count }})</span>
-                <div class="genre-bar-track">
-                  <div class="genre-bar-fill genre-bar-fill-friend" style="width: {{ (g.f_avg / 5.0) * 100 }}%;"></div>
-                </div>
-              </div>
-            </div>
+          {% else %}
+          <div class="compare-empty-state">
+            <h3 class="compare-empty-title">All caught up</h3>
+            <p class="compare-empty-copy">You've already logged every top-rated title in {{ friend_username }}'s archive.</p>
           </div>
-        {% endfor %}
+          {% endif %}
+        </section>
+
+        <!-- Right: Your favorites friend hasn't seen -->
+        <section class="compare-blindspots-col" aria-labelledby="blindspots-friend-heading">
+          <header class="compare-section-head">
+            <div>
+              <p class="compare-section-eyebrow">Ranked for {{ friend_username }}</p>
+              <h2 id="blindspots-friend-heading" class="compare-section-title">From your favorites</h2>
+            </div>
+            <span class="compare-section-aside">{{ match_data.recommendations_for_friend | length }} picks</span>
+          </header>
+
+          {% if match_data.recommendations_for_friend %}
+          <div class="compare-blindspot-grid">
+            {% for item in match_data.recommendations_for_friend %}
+            <article class="compare-blindspot-card">
+              <a
+                href="#"
+                class="compare-blindspot-link trigger-movie-drawer"
+                data-movie-drawer="true"
+                data-title="{{ item.movie }}"
+                data-year="{{ item.year or item.p_year or '' }}"
+                data-director="{{ item.director or '' }}"
+                data-poster="{{ item.poster or '' }}"
+                data-tv="{{ '1' if item.tv_show else '0' }}"
+                data-tmdb-id="{{ item.tmdb_id or '' }}"
+              >
+                <div class="compare-blindspot-poster">
+                  {% if item.poster %}
+                  <img src="{{ item.poster }}" alt="{{ item.movie }}" loading="lazy" onerror="this.onerror=null;this.style.display='none';" />
+                  {% endif %}
+                  <div class="compare-blindspot-badge">
+                    {{ render_sentiment_badge(item.rating, compact=True) }}
+                  </div>
+                  {% if item.affinity_score %}
+                  <span class="compare-blindspot-fit">{{ item.affinity_score }}% fit</span>
+                  {% endif %}
+                </div>
+                <div class="compare-blindspot-body">
+                  <h3 class="compare-blindspot-title">{{ item.movie }}</h3>
+                  <span class="compare-blindspot-meta">
+                    {{ item.year or item.p_year or '—' }}{% if item.director and item.director|lower != 'unknown' %} &middot; {{ item.director }}{% endif %}
+                  </span>
+                  {% if item.match_reason %}
+                  <span class="compare-blindspot-reason">{{ item.match_reason }}</span>
+                  {% endif %}
+                </div>
+              </a>
+              {% if friend_user and friend_user.id %}
+              <div class="compare-blindspot-foot">
+                <button
+                  type="button"
+                  class="compare-watchlist-btn"
+                  data-title="{{ item.movie }}"
+                  data-director="{{ item.director or '' }}"
+                  data-year="{{ item.year or item.p_year or '' }}"
+                  data-tv="{{ '1' if item.tv_show else '0' }}"
+                  data-poster="{{ item.poster or '' }}"
+                  data-friend-id="{{ friend_user.id }}"
+                >
+                  <i class="fa-solid fa-plus" aria-hidden="true"></i>
+                  <span>Shared watchlist</span>
+                </button>
+              </div>
+              {% endif %}
+            </article>
+            {% endfor %}
+          </div>
+          {% else %}
+          <div class="compare-empty-state">
+            <h3 class="compare-empty-title">Nothing left to pitch</h3>
+            <p class="compare-empty-copy">{{ friend_username }} has already seen your highest-rated titles.</p>
+          </div>
+          {% endif %}
+        </section>
       </div>
-    {% endif %}
+    </section>
   </div>
-
-</div>
-
-<!-- Client-side Tab & Filter Script -->
-<script>
-document.addEventListener("DOMContentLoaded", () => {
-  // Tab Switching
-  const tabBtns = document.querySelectorAll(".compare-tab-btn");
-  const tabPanels = document.querySelectorAll(".compare-tab-panel");
-
-  tabBtns.forEach(btn => {
-    btn.addEventListener("click", () => {
-      const targetId = btn.getAttribute("data-tab");
-      tabBtns.forEach(b => b.classList.remove("is-active"));
-      tabPanels.forEach(p => p.classList.remove("is-active"));
-
-      btn.classList.add("is-active");
-      const targetPanel = document.getElementById(targetId);
-      if (targetPanel) targetPanel.classList.add("is-active");
-    });
-  });
-
-  // Filter Chips on Shared Tab
-  const chips = document.querySelectorAll(".compare-chip");
-  const movieItems = document.querySelectorAll(".compare-movie-item");
-
-  chips.forEach(chip => {
-    chip.addEventListener("click", () => {
-      chips.forEach(c => c.classList.remove("is-active"));
-      chip.classList.add("is-active");
-      const filter = chip.getAttribute("data-filter");
-
-      movieItems.forEach(item => {
-        const type = item.getAttribute("data-filter-type");
-        if (filter === "all" || type === filter) {
-          item.style.display = "flex";
-        } else {
-          item.style.display = "none";
-        }
-      });
-    });
-  });
-});
-</script>
-</div>
 </main>
+
+<script src="{{ url_for('static', filename='js/compare.js', v=1) }}"></script>
 {% endblock %}

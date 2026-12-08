@@ -177,6 +177,9 @@ class SnapshotIndex:
         "hub_mean",
         "hub_baseline",
         "hub_excess",
+        "_catalog_mean",
+        "_catalog_genre_shares",
+        "_catalog_decade_shares",
         "_graph_arrays",
     )
 
@@ -280,7 +283,54 @@ class SnapshotIndex:
         self.hub_mean, self.hub_baseline, self.hub_excess = _compute_csls_hubness(
             vectors, valid_mask
         )
+        self._catalog_mean = None
+        self._catalog_genre_shares = None
+        self._catalog_decade_shares = None
         self._graph_arrays = None
+
+    @property
+    def catalog_mean(self):
+        """Lazily computed mean vector over all valid catalog embeddings."""
+        if self._catalog_mean is not None:
+            return self._catalog_mean
+        if self.dim <= 0 or not np.any(self.valid_mask):
+            return None
+        mean_vec = self.vectors[self.valid_mask].mean(axis=0).astype(np.float32)
+        self._catalog_mean = mean_vec
+        return mean_vec
+
+    @property
+    def catalog_genre_shares(self):
+        """Lazily computed normalized genre frequency baseline across the catalog."""
+        if self._catalog_genre_shares is not None:
+            return self._catalog_genre_shares
+        total = float(sum(self.genre_pop.values()))
+        if total <= 0:
+            self._catalog_genre_shares = {}
+        else:
+            self._catalog_genre_shares = {g: c / total for g, c in self.genre_pop.items()}
+        return self._catalog_genre_shares
+
+    @property
+    def catalog_decade_shares(self):
+        """Lazily computed normalized release-decade baseline across the catalog."""
+        if self._catalog_decade_shares is not None:
+            return self._catalog_decade_shares
+        counts = {}
+        for y in self.years:
+            yi = int(y)
+            if yi < 1880 or yi > 2100:
+                continue
+            if yi <= 1969:
+                lbl = "Pre-1970"
+            elif yi >= 2020:
+                lbl = "2020s"
+            else:
+                lbl = f"{(yi // 10) * 10}s"
+            counts[lbl] = counts.get(lbl, 0) + 1
+        total = float(sum(counts.values()))
+        self._catalog_decade_shares = {k: c / total for k, c in counts.items()} if total > 0 else {}
+        return self._catalog_decade_shares
 
     def score_token_affinity(
         self,
