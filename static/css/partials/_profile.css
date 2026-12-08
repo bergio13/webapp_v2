@@ -1,0 +1,1360 @@
+/* Cinephile Monograph styles for Kineto's Profile page.
+   Shares Kineto's dual light/dark editorial tokens while establishing a distinct
+   poster-led archive identity separate from Home and Discover Observatory. */
+@import "_vapor_theme.css?v=1";
+
+body.app-shell.profile_page {
+  --text-primary: var(--vapor-ink);
+  --text-secondary: var(--vapor-text);
+  --text-muted: var(--vapor-muted);
+  --theme-accent: var(--vapor-accent);
+  --app-panel-title: var(--vapor-ink);
+
+  /* Sentiment palette matching Home's sentiment badges (light) */
+  --profile-bar-5: #21566d;
+  --profile-bar-5-bg: #dceef5;
+  --profile-bar-5-border: #a5cad7;
+  --profile-bar-4: #196b60;
+  --profile-bar-4-bg: #e0f3ec;
+  --profile-bar-4-border: #a8d6c8;
+  --profile-bar-3: #465e6a;
+  --profile-bar-3-bg: #e9eff2;
+  --profile-bar-3-border: #c1d0d7;
+  --profile-bar-2: #8a4b18;
+  --profile-bar-2-bg: #fff0dd;
+  --profile-bar-2-border: #e9c79e;
+  --profile-bar-1: #9f345d;
+  --profile-bar-1-bg: #fce7ef;
+  --profile-bar-1-border: #e7b5c7;
+
+  /* 52-week screening heatmap ramp (light) */
+  --heat-0: #efeaf5;
+  --heat-1: #d4c4ee;
+  --heat-2: #a88cd9;
+  --heat-3: #7c56bd;
+  --heat-4: #4e2f78;
+  --heat-border: rgba(73, 64, 79, 0.08);
+
+  /* Live ApexCharts theme tokens (light) */
+  --chart-primary: #6543a4;
+  --chart-secondary: #21566d;
+  --chart-tertiary: #196b60;
+  --chart-quaternary: #8a4b18;
+  --chart-grid: rgba(101, 67, 164, 0.14);
+  --chart-label: #403a48;
+  --chart-muted: #68616f;
+  --chart-marker-stroke: #fdfcfe;
+  --chart-radar-polygon: rgba(101, 67, 164, 0.22);
+  --chart-radar-alt: rgba(101, 67, 164, 0.04);
+
+  color: var(--vapor-ink);
+  background: var(--vapor-page);
+}
+
+:root[data-theme="dark"] body.app-shell.profile_page {
+  --profile-bar-5: #7eb5c4;
+  --profile-bar-5-bg: rgba(126, 181, 196, 0.16);
+  --profile-bar-5-border: rgba(126, 181, 196, 0.35);
+  --profile-bar-4: #7dbfa3;
+  --profile-bar-4-bg: rgba(125, 191, 163, 0.16);
+  --profile-bar-4-border: rgba(125, 191, 163, 0.35);
+  --profile-bar-3: #9eb0ba;
+  --profile-bar-3-bg: rgba(158, 176, 186, 0.16);
+  --profile-bar-3-border: rgba(158, 176, 186, 0.32);
+  --profile-bar-2: #d4a26a;
+  --profile-bar-2-bg: rgba(212, 162, 106, 0.16);
+  --profile-bar-2-border: rgba(212, 162, 106, 0.35);
+  --profile-bar-1: #efb4b5;
+  --profile-bar-1-bg: rgba(239, 180, 181, 0.16);
+  --profile-bar-1-border: rgba(239, 180, 181, 0.35);
+
+  --heat-0: #1f2e3d;
+  --heat-1: #2a4d5f;
+  --heat-2: #3d7588;
+  --heat-3: #64a1b3;
+  --heat-4: #9ed3e0;
+  --heat-border: rgba(237, 245, 248, 0.07);
+
+  --chart-primary: #7eb5c4;
+  --chart-secondary: #c4a96d;
+  --chart-tertiary: #7dbfa3;
+  --chart-quaternary: #b794f4;
+  --chart-grid: rgba(126, 181, 196, 0.14);
+  --chart-label: #d0dde5;
+  --chart-muted: #a9bbc4;
+  --chart-marker-stroke: #1a2634;
+  --chart-radar-polygon: rgba(126, 181, 196, 0.24);
+  --chart-radar-alt: rgba(126, 181, 196, 0.04);
+}
+
+body.profile_page::before {
+  background: var(--vapor-page);
+}
+
+.profile_page .site-header {
+  --site-header-bg: var(--vapor-surface);
+  --site-nav-accent: var(--vapor-accent);
+}
+
+/* Overlays keep dark ink/surface styling even on the light profile page. */
+body.profile_page :is(.movie-drawer-panel, .whats-new-modal, .pwa-install-hud) {
+  --text-primary: #edf5f8;
+  --text-secondary: #d0dde5;
+  --text-muted: #a9bbc4;
+  --theme-accent: #7eb5c4;
+  color: #edf5f8;
+}
+
+body.profile_page a:hover {
+  text-shadow: none;
+}
+
+body.profile_page .profile-main-shell {
+  padding: 0;
+  min-height: calc(100vh - var(--site-nav-height));
+  background: var(--vapor-page);
+}
+
+.profile-inner {
+  max-width: 1220px;
+  margin: 0 auto;
+  padding-inline: clamp(1.25rem, 4vw, 3rem);
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   1. MONOGRAPH COVER BAND (Poster-Tinted Backdrop + 4-Film Crowned Canon)
+   ═══════════════════════════════════════════════════════════════════════ */
+
+.profile-cover {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-bottom: 1px solid var(--vapor-edge);
+  background: var(--vapor-surface);
+}
+
+.profile-cover-backdrop {
+  position: absolute;
+  inset: -24px;
+  background-size: cover;
+  background-position: center 25%;
+  filter: blur(52px) saturate(1.25);
+  opacity: 0.1;
+  z-index: -2;
+  pointer-events: none;
+}
+
+:root[data-theme="dark"] .profile-cover-backdrop {
+  opacity: 0.16;
+  filter: blur(56px) saturate(1.15) brightness(0.75);
+}
+
+.profile-cover-wash {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--vapor-surface) 74%, transparent) 0%,
+    var(--vapor-page) 100%
+  );
+  z-index: -1;
+  pointer-events: none;
+}
+
+.profile-cover-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 2.5rem;
+  padding-top: 2.5rem;
+  padding-bottom: 2.25rem;
+}
+
+.profile-identity-col {
+  display: flex;
+  flex-direction: column;
+  gap: 1.35rem;
+  min-width: 0;
+}
+
+.profile-name-lockup {
+  display: flex;
+  align-items: center;
+  gap: 1.3rem;
+  min-width: 0;
+}
+
+.profile-avatar-wrap {
+  position: relative;
+  flex: none;
+  padding-bottom: 10px;
+}
+
+.profile-monogram {
+  width: 76px;
+  height: 76px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--vapor-raised);
+  border: 1.5px solid var(--vapor-outline);
+  color: var(--vapor-ink);
+  font: 800 2rem/1 var(--font-display);
+  letter-spacing: -0.04em;
+}
+
+.profile-level-badge {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  transform: translateX(-50%);
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--home-action);
+  color: var(--home-action-ink);
+  border: 2px solid var(--vapor-page);
+  font: 700 0.68rem/1.3 var(--font-mono);
+  letter-spacing: 0.6px;
+  white-space: nowrap;
+}
+
+.profile-name-meta {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.profile-headline {
+  margin: 0;
+  color: var(--vapor-ink);
+  font: 800 clamp(2rem, 3.8vw, 3.35rem)/1.05 var(--font-display);
+  letter-spacing: -0.045em;
+  text-transform: none;
+  overflow-wrap: anywhere;
+}
+
+.profile-since {
+  margin: 0;
+  color: var(--vapor-muted);
+  font: 0.78rem/1.4 var(--font-mono);
+  letter-spacing: 0.3px;
+}
+
+.profile-sync-banner {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.75rem;
+  align-self: flex-start;
+  padding: 0.45rem 0.85rem;
+  background: var(--vapor-raised);
+  border: 1px solid var(--vapor-outline);
+  border-radius: 3px;
+  color: var(--vapor-ink);
+  font: 600 0.8rem/1.3 var(--font-mono);
+  text-decoration: none;
+}
+
+.profile-sync-banner:hover {
+  background: var(--vapor-hover);
+  color: var(--vapor-ink);
+}
+
+.profile-sync-score {
+  color: var(--vapor-accent);
+  font-weight: 700;
+}
+
+.profile-sync-sep {
+  color: var(--vapor-outline);
+}
+
+.profile-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 0.25rem;
+}
+
+.profile-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: 40px;
+  padding: 0.55rem 0.95rem;
+  border-radius: 3px;
+  font: 600 0.84rem/1.3 var(--font-body);
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease;
+  white-space: nowrap;
+}
+
+.profile-btn-primary {
+  background: var(--home-action);
+  color: var(--home-action-ink);
+  border: 1px solid var(--home-action);
+}
+
+.profile-btn-primary:hover {
+  background: var(--vapor-hover);
+  color: var(--vapor-ink);
+  border-color: var(--vapor-outline);
+}
+
+.profile-btn-secondary {
+  background: var(--vapor-surface);
+  color: var(--vapor-ink);
+  border: 1px solid var(--vapor-outline);
+}
+
+.profile-btn-secondary:hover {
+  background: var(--vapor-hover);
+  color: var(--vapor-ink);
+}
+
+.profile-btn-danger {
+  background: var(--vapor-surface);
+  color: var(--vapor-danger);
+  border: 1px solid var(--vapor-danger);
+}
+
+.profile-btn-danger:hover {
+  background: var(--vapor-danger-hover);
+  color: var(--vapor-danger);
+}
+
+/* ── Crowned Canon (4-Film Poster Shelf) ── */
+
+.profile-canon-col {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.profile-canon-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.profile-canon-label {
+  margin: 0;
+  color: var(--vapor-ink);
+  font: 700 0.72rem/1.3 var(--font-mono);
+  letter-spacing: 0.9px;
+  text-transform: uppercase;
+}
+
+.profile-canon-sub {
+  color: var(--vapor-muted);
+  font: 0.7rem/1.3 var(--font-mono);
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+
+.profile-canon-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.canon-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  min-width: 0;
+  text-decoration: none;
+  color: var(--vapor-ink);
+}
+
+.canon-poster-frame {
+  position: relative;
+  aspect-ratio: 2 / 3;
+  overflow: hidden;
+  border-radius: 2px;
+  border: 1px solid var(--vapor-edge);
+  background: var(--vapor-raised);
+  transition: border-color 160ms ease, transform 160ms ease;
+}
+
+.canon-poster-frame img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 200ms ease;
+}
+
+.canon-card:hover .canon-poster-frame {
+  border-color: var(--vapor-accent);
+}
+
+.canon-card:hover .canon-poster-frame img {
+  transform: scale(1.04);
+}
+
+.canon-no-poster {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.75rem;
+  text-align: center;
+  color: var(--vapor-muted);
+  font: 600 0.75rem/1.4 var(--font-mono);
+}
+
+.canon-badge-float {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 2;
+}
+
+.canon-caption {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.canon-title {
+  color: var(--vapor-ink);
+  font: 600 0.78rem/1.3 var(--font-body);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.canon-year {
+  color: var(--vapor-muted);
+  font: 0.7rem/1.3 var(--font-mono);
+}
+
+.canon-empty-slot {
+  aspect-ratio: 2 / 3;
+  border: 1px dashed var(--vapor-edge);
+  background: var(--vapor-raised);
+  border-radius: 2px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--vapor-muted);
+  font: 0.72rem/1.3 var(--font-mono);
+  padding: 0.5rem;
+  text-align: center;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   2. INTEGRATED HAIRLINE TABS
+   ═══════════════════════════════════════════════════════════════════════ */
+
+.profile-tabs-shell {
+  background: var(--vapor-surface);
+  border-bottom: 1px solid var(--vapor-edge);
+}
+
+.profile-tabs {
+  display: flex;
+  align-items: center;
+  gap: 1.75rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.profile-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.profile-tab-btn {
+  flex: none;
+  min-height: 48px;
+  padding: 0.85rem 0;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  background: transparent;
+  color: var(--vapor-muted);
+  font: 0.8125rem/1.2 var(--font-mono);
+  letter-spacing: 0.4px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 160ms ease, border-color 160ms ease;
+}
+
+.profile-tab-btn:hover {
+  color: var(--vapor-ink);
+}
+
+.profile-tab-btn[aria-selected="true"] {
+  color: var(--vapor-ink);
+  font-weight: 700;
+  border-bottom-color: var(--vapor-accent);
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   3. WORKSPACE BODY & SHARED SECTION HEADERS
+   ═══════════════════════════════════════════════════════════════════════ */
+
+.profile-workspace {
+  padding-top: 2.25rem;
+  padding-bottom: 4rem;
+}
+
+.profile-tab-pane[hidden] {
+  display: none;
+}
+
+.profile-section-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  margin-bottom: 1.25rem;
+}
+
+.profile-section-eyebrow {
+  margin: 0;
+  color: var(--vapor-muted);
+  font: 0.72rem/1.4 var(--font-mono);
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+.profile-section-title {
+  margin: 0.2rem 0 0;
+  color: var(--vapor-ink);
+  font: 800 clamp(1.35rem, 2.2vw, 1.9rem)/1.18 var(--font-display);
+  letter-spacing: -0.035em;
+  text-transform: none;
+}
+
+.profile-section-aside {
+  color: var(--vapor-muted);
+  font: 0.78rem/1.4 var(--font-mono);
+  text-decoration: none;
+}
+
+a.profile-section-aside {
+  color: var(--vapor-accent);
+}
+
+a.profile-section-aside:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* ── 5-Column Open Typographic KPI Ledger ── */
+
+.profile-ledger {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  padding-bottom: 2rem;
+  margin-bottom: 2.25rem;
+  border-bottom: 1px solid var(--vapor-edge);
+}
+
+.profile-ledger-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.28rem;
+  padding: 0 1.15rem;
+  min-width: 0;
+}
+
+.profile-ledger-item:first-child {
+  padding-left: 0;
+}
+
+.profile-ledger-item + .profile-ledger-item {
+  border-left: 1px solid var(--vapor-edge);
+}
+
+.profile-ledger-label {
+  color: var(--vapor-muted);
+  font: 0.7rem/1.4 var(--font-mono);
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+}
+
+.profile-ledger-value {
+  display: flex;
+  align-items: baseline;
+  gap: 0.25rem;
+  color: var(--vapor-ink);
+  font: 800 clamp(1.65rem, 2.4vw, 2.25rem)/1.05 var(--font-display);
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+
+.profile-ledger-sub {
+  color: var(--vapor-muted);
+  font: 0.8rem/1.4 var(--font-body);
+}
+
+/* ── Official Kineto Sentiment Badge Styling (Dual Light/Dark) ── */
+
+body.profile_page .sentiment-badge {
+  border-radius: 4px;
+  border: 1px solid var(--badge-border);
+  background: var(--badge-bg);
+  color: var(--badge-ink);
+  font: 600 0.78rem/1.2 var(--font-body);
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+body.profile_page .sentiment-badge.compact {
+  min-height: 24px;
+  padding: 3px 6px;
+}
+
+body.profile_page .sentiment-badge.compact svg {
+  width: 13px;
+  height: 13px;
+}
+
+body.profile_page .sentiment-level-5 {
+  --badge-ink: var(--profile-bar-5);
+  --badge-bg: var(--profile-bar-5-bg);
+  --badge-border: var(--profile-bar-5-border);
+}
+
+body.profile_page .sentiment-level-4 {
+  --badge-ink: var(--profile-bar-4);
+  --badge-bg: var(--profile-bar-4-bg);
+  --badge-border: var(--profile-bar-4-border);
+}
+
+body.profile_page .sentiment-level-3 {
+  --badge-ink: var(--profile-bar-3);
+  --badge-bg: var(--profile-bar-3-bg);
+  --badge-border: var(--profile-bar-3-border);
+}
+
+body.profile_page .sentiment-level-2 {
+  --badge-ink: var(--profile-bar-2);
+  --badge-bg: var(--profile-bar-2-bg);
+  --badge-border: var(--profile-bar-2-border);
+}
+
+body.profile_page .sentiment-level-1 {
+  --badge-ink: var(--profile-bar-1);
+  --badge-bg: var(--profile-bar-1-bg);
+  --badge-border: var(--profile-bar-1-border);
+}
+
+/* ── Asymmetric 12-Col Overview Split: Sentiment Distribution | Auteur Index ── */
+
+.profile-overview-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: 2.5rem;
+  align-items: start;
+}
+
+.profile-overview-side {
+  min-width: 0;
+  border-left: 1px solid var(--vapor-edge);
+  padding-left: 2.25rem;
+}
+
+.profile-temperament-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 4px 9px;
+  background: var(--vapor-raised);
+  border: 1px solid var(--vapor-edge);
+  border-radius: 3px;
+  color: var(--vapor-ink);
+  font: 600 0.74rem/1.3 var(--font-mono);
+}
+
+.profile-rating-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.profile-rating-row {
+  display: grid;
+  grid-template-columns: 142px minmax(0, 1fr) 88px;
+  align-items: center;
+  gap: 0.9rem;
+}
+
+body.profile_page .profile-rating-row .sentiment-badge {
+  width: 100%;
+  justify-content: flex-start;
+  min-height: 32px;
+  padding: 5px 10px;
+  gap: 7px;
+}
+
+body.profile_page .profile-rating-row .sentiment-badge svg {
+  width: 15px;
+  height: 15px;
+  stroke-width: 2.1;
+}
+
+.profile-rating-row.rating-tier-5 { --rating-ink: var(--profile-bar-5); }
+.profile-rating-row.rating-tier-4 { --rating-ink: var(--profile-bar-4); }
+.profile-rating-row.rating-tier-3 { --rating-ink: var(--profile-bar-3); }
+.profile-rating-row.rating-tier-2 { --rating-ink: var(--profile-bar-2); }
+.profile-rating-row.rating-tier-1 { --rating-ink: var(--profile-bar-1); }
+
+.profile-rating-track {
+  height: 10px;
+  background: var(--vapor-tint);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.profile-rating-fill {
+  height: 100%;
+  background: var(--rating-ink);
+  border-radius: 2px;
+  transition: width 500ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.profile-rating-meta {
+  text-align: right;
+  font: 0.78rem/1.2 var(--font-mono);
+  color: var(--vapor-ink);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.profile-rating-pct {
+  color: var(--vapor-muted);
+}
+
+.profile-rating-footnote {
+  margin: 1.1rem 0 0;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--vapor-edge);
+  color: var(--vapor-muted);
+  font: 0.8125rem/1.5 var(--font-body);
+}
+
+/* ── Upgraded Auteur Index ── */
+
+.profile-directors-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--vapor-edge);
+}
+
+.profile-director-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.72rem 0;
+  border-bottom: 1px solid var(--vapor-edge);
+}
+
+.profile-director-left {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.7rem;
+  min-width: 0;
+}
+
+.profile-director-rank {
+  flex: none;
+  margin-top: 2px;
+  color: var(--vapor-accent);
+  font: 700 0.74rem/1 var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.profile-director-info {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.profile-director-name {
+  color: var(--vapor-ink);
+  font: 600 0.9375rem/1.25 var(--font-body);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.profile-director-best {
+  color: var(--vapor-muted);
+  font: 0.76rem/1.3 var(--font-body);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.profile-director-stats {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.profile-director-count {
+  color: var(--vapor-muted);
+  font: 0.75rem/1 var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.profile-director-avg {
+  padding: 2px 6px;
+  background: var(--vapor-raised);
+  border: 1px solid var(--vapor-edge);
+  border-radius: 3px;
+  color: var(--vapor-ink);
+  font: 700 0.72rem/1.3 var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.profile-directors-empty {
+  margin: 0;
+  padding: 0.85rem 0;
+  color: var(--vapor-muted);
+  font: 0.875rem/1.55 var(--font-body);
+  border-top: 1px solid var(--vapor-edge);
+  border-bottom: 1px solid var(--vapor-edge);
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   4. TASTE & ERAS INSIGHTS + RHYTHM HEATMAP & RITUALS
+   ═══════════════════════════════════════════════════════════════════════ */
+
+.profile-insights-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.5rem;
+  margin-bottom: 1.5rem;
+}
+
+.profile-insight-card {
+  background: var(--vapor-surface);
+  border: 1px solid var(--vapor-edge);
+  padding: 1.15rem 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.profile-insight-kicker {
+  margin: 0;
+  color: var(--vapor-muted);
+  font: 700 0.7rem/1.3 var(--font-mono);
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+}
+
+.profile-insight-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.profile-insight-trio {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.profile-insight-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+.profile-insight-stat + .profile-insight-stat {
+  border-left: 1px solid var(--vapor-edge);
+  padding-left: 1rem;
+}
+
+.profile-insight-label {
+  color: var(--vapor-muted);
+  font: 0.72rem/1.3 var(--font-mono);
+}
+
+.profile-insight-val {
+  color: var(--vapor-ink);
+  font: 800 1.2rem/1.2 var(--font-display);
+  letter-spacing: -0.025em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.profile-insight-note {
+  color: var(--vapor-muted);
+  font: 0.78rem/1.35 var(--font-body);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── 52-Week Screening Calendar Heatmap ── */
+
+.profile-heatmap-panel {
+  margin-bottom: 1.5rem;
+}
+
+.heatmap-scroll {
+  overflow-x: auto;
+  padding-bottom: 0.4rem;
+}
+
+.heatmap-inner {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 720px;
+}
+
+.heatmap-months {
+  position: relative;
+  height: 16px;
+  margin-left: 34px;
+}
+
+.heatmap-month-label {
+  position: absolute;
+  top: 0;
+  color: var(--vapor-muted);
+  font: 0.68rem/1 var(--font-mono);
+  left: calc(var(--col) * 14px);
+}
+
+.heatmap-body {
+  display: flex;
+  gap: 8px;
+}
+
+.heatmap-weekdays {
+  display: grid;
+  grid-template-rows: repeat(7, 11px);
+  gap: 3px;
+  width: 26px;
+  color: var(--vapor-muted);
+  font: 0.65rem/11px var(--font-mono);
+}
+
+.heatmap-grid {
+  display: grid;
+  grid-template-columns: repeat(53, 11px);
+  gap: 3px;
+}
+
+.heatmap-week {
+  display: grid;
+  grid-template-rows: repeat(7, 11px);
+  gap: 3px;
+}
+
+.heatmap-cell {
+  width: 11px;
+  height: 11px;
+  border-radius: 2px;
+  background: var(--heat-0);
+  border: 1px solid var(--heat-border);
+}
+
+.heatmap-cell.is-future {
+  background: transparent;
+  border-color: transparent;
+}
+
+.heatmap-cell.level-1 { background: var(--heat-1); }
+.heatmap-cell.level-2 { background: var(--heat-2); }
+.heatmap-cell.level-3 { background: var(--heat-3); }
+.heatmap-cell.level-4 { background: var(--heat-4); }
+
+.heatmap-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 0.85rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--vapor-edge);
+  color: var(--vapor-muted);
+  font: 0.74rem/1.3 var(--font-mono);
+}
+
+.heatmap-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* ── Rituals 3-Column Strip (Day-of-Week / Active Streak / Record Month) ── */
+
+.profile-rituals-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: 1.5rem;
+  margin-bottom: 1.5rem;
+}
+
+.ritual-card {
+  background: var(--vapor-surface);
+  border: 1px solid var(--vapor-edge);
+  padding: 1.15rem 1.25rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.85rem;
+}
+
+.ritual-big-val {
+  color: var(--vapor-ink);
+  font: 800 clamp(1.5rem, 2.2vw, 2rem)/1.1 var(--font-display);
+  letter-spacing: -0.035em;
+  font-variant-numeric: tabular-nums;
+}
+
+.ritual-sub {
+  margin: 0.25rem 0 0;
+  color: var(--vapor-muted);
+  font: 0.82rem/1.45 var(--font-body);
+}
+
+.weekday-bars {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  align-items: end;
+  gap: 6px;
+  height: 76px;
+  padding-top: 8px;
+}
+
+.weekday-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  height: 100%;
+  justify-content: flex-end;
+}
+
+.weekday-track {
+  width: 100%;
+  max-width: 24px;
+  height: 52px;
+  display: flex;
+  align-items: flex-end;
+  background: var(--vapor-raised);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.weekday-fill {
+  width: 100%;
+  min-height: 2px;
+  background: var(--vapor-outline);
+  border-radius: 2px 2px 0 0;
+}
+
+.weekday-col.is-peak .weekday-fill {
+  background: var(--vapor-accent);
+}
+
+.weekday-label {
+  color: var(--vapor-muted);
+  font: 0.68rem/1 var(--font-mono);
+}
+
+.weekday-col.is-peak .weekday-label {
+  color: var(--vapor-ink);
+  font-weight: 700;
+}
+
+/* ── Editorial Chart & Data Panels ── */
+
+.profile-panel-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.5rem;
+}
+
+.profile-panel {
+  min-width: 0;
+  background: var(--vapor-surface);
+  border: 1px solid var(--vapor-edge);
+  display: flex;
+  flex-direction: column;
+}
+
+.profile-panel.span-full {
+  grid-column: 1 / -1;
+}
+
+.profile-panel-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0.75rem 1.15rem;
+  background: var(--vapor-raised);
+  border-bottom: 1px solid var(--vapor-edge);
+}
+
+.profile-panel-title {
+  margin: 0;
+  color: var(--vapor-ink);
+  font: 700 0.95rem/1.3 var(--font-display);
+  letter-spacing: -0.015em;
+  text-transform: none;
+}
+
+.profile-panel-kicker {
+  color: var(--vapor-muted);
+  font: 0.7rem/1.3 var(--font-mono);
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+}
+
+.profile-panel-body {
+  padding: 1.15rem 1.2rem 1.25rem;
+  flex: 1;
+}
+
+.profile-chart-host {
+  min-height: 120px;
+}
+
+.profile-empty-state {
+  padding: 2rem 1rem;
+  text-align: center;
+  border: 1px dashed var(--vapor-edge);
+  background: var(--vapor-raised);
+}
+
+.profile-empty-state h3 {
+  margin: 0 0 0.35rem;
+  text-align: center;
+  color: var(--vapor-ink);
+  font: 700 1.05rem/1.3 var(--font-display);
+  letter-spacing: -0.02em;
+}
+
+.profile-empty-state p {
+  margin: 0;
+  color: var(--vapor-muted);
+  font: 0.875rem/1.55 var(--font-body);
+}
+
+.profile-empty-state a {
+  display: inline-block;
+  margin-top: 0.75rem;
+  color: var(--vapor-accent);
+  font: 0.78rem/1.4 var(--font-mono);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.profile-data-copy {
+  margin: 0 0 1.25rem;
+  color: var(--vapor-text);
+  font: 0.9375rem/1.6 var(--font-body);
+}
+
+.profile-data-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   5. RESPONSIVE BREAKPOINTS (1100px / 860px / 600px)
+   ═══════════════════════════════════════════════════════════════════════ */
+
+@media (max-width: 1100px) {
+  .profile-cover-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2rem;
+  }
+
+  .profile-ledger {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    row-gap: 1.25rem;
+  }
+
+  .profile-ledger-item:nth-child(4) {
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  .profile-overview-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2.25rem;
+  }
+
+  .profile-overview-side {
+    border-left: 0;
+    border-top: 1px solid var(--vapor-edge);
+    padding-left: 0;
+    padding-top: 2rem;
+  }
+
+  .profile-rituals-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .profile-rituals-grid > :first-child {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 860px) {
+  .profile-insights-row,
+  .profile-panel-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .profile-panel.span-full {
+    grid-column: auto;
+  }
+
+  .profile-btn {
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 600px) {
+  .profile-inner {
+    padding-inline: 1rem;
+  }
+
+  .profile-cover-grid {
+    padding-top: 1.5rem;
+    padding-bottom: 1.5rem;
+    gap: 1.5rem;
+  }
+
+  .profile-monogram {
+    width: 62px;
+    height: 62px;
+    font-size: 1.65rem;
+  }
+
+  .profile-headline {
+    font-size: clamp(1.65rem, 7.5vw, 2.3rem);
+  }
+
+  .profile-actions {
+    width: 100%;
+  }
+
+  .profile-actions .profile-btn {
+    flex: 1 1 auto;
+  }
+
+  .profile-canon-grid {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: 42%;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    padding-bottom: 0.35rem;
+  }
+
+  .canon-card,
+  .canon-empty-slot {
+    scroll-snap-align: start;
+  }
+
+  .profile-tabs {
+    gap: 1.15rem;
+  }
+
+  .profile-tab-btn {
+    min-height: 44px;
+    font-size: 0.78rem;
+  }
+
+  .profile-workspace {
+    padding-top: 1.5rem;
+    padding-bottom: calc(2.75rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  .profile-ledger {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 1.15rem;
+    padding-bottom: 1.5rem;
+    margin-bottom: 1.75rem;
+  }
+
+  .profile-ledger-item {
+    padding: 0 0.75rem;
+  }
+
+  .profile-ledger-item:nth-child(odd) {
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  .profile-ledger-item:nth-child(even) {
+    border-left: 1px solid var(--vapor-edge);
+  }
+
+  .profile-ledger-value {
+    font-size: 1.55rem;
+  }
+
+  .profile-rating-row {
+    grid-template-columns: 122px minmax(0, 1fr) 74px;
+    gap: 0.55rem;
+  }
+
+  body.profile_page .profile-rating-row .sentiment-badge {
+    padding: 4px 7px;
+    font-size: 0.72rem;
+    gap: 5px;
+  }
+
+  .profile-insight-pair,
+  .profile-insight-trio,
+  .profile-rituals-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .profile-insight-stat + .profile-insight-stat {
+    border-left: 0;
+    border-top: 1px solid var(--vapor-edge);
+    padding-left: 0;
+    padding-top: 0.75rem;
+  }
+
+  .profile-panel-body {
+    padding: 0.85rem 0.75rem 1rem;
+  }
+
+  .profile-data-actions {
+    flex-direction: column;
+  }
+
+  .profile-data-actions .profile-btn {
+    width: 100%;
+  }
+}

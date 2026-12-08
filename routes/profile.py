@@ -2,7 +2,7 @@
 from flask import Blueprint, abort, current_app, flash, jsonify, render_template
 from flask_login import current_user, login_required
 
-from database import get_movies, get_user_by_id, get_user_id, get_user_name
+from database import get_movies, get_taste_match, get_user_by_id, get_user_id, get_user_name
 from utils import build_profile_stats, get_default_profile_stats
 
 profile_bp = Blueprint("profile", __name__)
@@ -44,10 +44,23 @@ def _render_profile(user_id, username, is_friend_profile=False):
         flash("Something went wrong, please refresh the page", category="error")
         profile_stats = get_default_profile_stats()
 
+    taste_sync = None
+    if is_friend_profile and current_user.is_authenticated and str(current_user.id) != str(user_id):
+        try:
+            match = get_taste_match(current_user.id, user_id)
+            if match:
+                taste_sync = {
+                    "match_percent": match.get("match_percent", 0),
+                    "shared_count": match.get("shared_count", 0),
+                }
+        except Exception:
+            current_app.logger.warning("Unable to compute inline taste sync for friend %s", user_id)
+
     return render_template(
         "social/profile.html",
         profile_username=username,
         is_friend_profile=is_friend_profile,
+        taste_sync=taste_sync,
         **profile_stats,
     )
 

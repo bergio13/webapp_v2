@@ -1,235 +1,620 @@
 {% extends 'base.html' %}
+{% from 'components/_sentiment_badge.html' import render_sentiment_badge %}
+{% block page_title %}{{ profile_username }} · Kineto{% endblock %}
+{% block head %}
+{{ super() }}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/partials/_profile.css', v=5) }}" />
+{% endblock %}
+{% block body_class %} profile_page{% endblock %}
 {% block content %}
+{% set library_url = url_for('main.lista_user', username=profile_username) if is_friend_profile else url_for('main.lista') %}
+{% set rating_names = {5: 'Masterpiece', 4: 'Great', 3: 'Mid', 2: 'Skippable', 1: 'Trash'} %}
 <main class="profile-main-shell">
-<div class="profile-page-shell">
-  <!-- Minimal Floating Header & Dossier -->
-  <section class="profile-dossier-minimal">
-    <div class="dossier-ascii-bar">
-      <span class="ascii-frame">╔═══</span>
-      <span class="ascii-db">{{ "FRIEND_PROFILE" if is_friend_profile else "USER_PROFILE" }}.db</span>
-      <span class="ascii-frame">═══╝</span>
-    </div>
+  <!-- 1. MONOGRAPH COVER BAND -->
+  <section class="profile-cover" aria-labelledby="profile-headline">
+    {% if cover_poster %}
+    <div class="profile-cover-backdrop" style="background-image: url('{{ cover_poster }}');" aria-hidden="true"></div>
+    {% endif %}
+    <div class="profile-cover-wash" aria-hidden="true"></div>
 
-    <div class="dossier-header-row">
-      <div class="dossier-avatar-wrap">
-        <div class="dossier-avatar-ring">
-          <span class="dossier-avatar-initial">{{ profile_username[0].upper() if profile_username else '?' }}</span>
+    <div class="profile-inner profile-cover-grid">
+      <!-- Left: Editorial Identity & Actions -->
+      <div class="profile-identity-col">
+        <div class="profile-name-lockup">
+          <div class="profile-avatar-wrap">
+            <div class="profile-monogram" aria-hidden="true">
+              {{ profile_username[0].upper() if profile_username else '?' }}
+            </div>
+            <span class="profile-level-badge" aria-label="Level {{ cinephile_level }}">LVL {{ cinephile_level }}</span>
+          </div>
+          <div class="profile-name-meta">
+            <h1 id="profile-headline" class="profile-headline">
+              <span{% if is_friend_profile %} id="profile-username"{% endif %}>{{ profile_username }}</span>
+            </h1>
+            {% if first_watch_year %}
+            <p class="profile-since">Logging since {{ first_watch_year }}</p>
+            {% endif %}
+          </div>
         </div>
-        <span class="dossier-level-pill">LVL {{ cinephile_level }}</span>
-      </div>
 
-      <div class="dossier-summary-col">
-        <div class="dossier-username-line">
-          <span class="dossier-username-text"{% if is_friend_profile %} id="profile-username"{% endif %}>{{ profile_username }}</span>
-        </div>
-        <div class="dossier-meta-subtext">
-          <span>{{ length }} FILMS</span>
-          <span class="meta-dot">·</span>
-          <span>~{{ total_hours_watched }} HRS</span>
-          <span class="meta-dot">·</span>
-          <span>FAV: {{ favorite_genre }}</span>
-        </div>
-      </div>
-
-      <div class="dossier-quick-actions">
-        {% if not is_friend_profile %}
-        <button type="button" class="btn-minimal-action" onclick="window.openWhatsNew()" title="What's New & App Install">
-          [ <i class="fa-solid fa-mobile-screen"></i> APP ]
-        </button>
-        {% endif %}
-        {% set library_url = url_for('main.lista_user', username=profile_username) if is_friend_profile else url_for('main.lista') %}
-        <a href="{{ library_url }}" class="btn-minimal-action" title="View Library">
-          [ <i class="fa-solid fa-clapperboard"></i> LIBRARY ]
-        </a>
-        {% if is_friend_profile %}
-        <a href="{{ url_for('social.compare_taste', username=profile_username) }}" class="btn-minimal-action btn-minimal-compare" title="Compare Taste">
-          [ <i class="fa-solid fa-code-compare"></i> COMPARE ]
-        </a>
-        {% else %}
-        <a href="{{ url_for('auth.logout') }}" class="btn-minimal-action btn-minimal-logout" title="Logout">
-          [ <i class="fa-solid fa-arrow-right-from-bracket"></i> LOGOUT ]
+        {% if is_friend_profile and taste_sync %}
+        <a href="{{ url_for('social.compare_taste', username=profile_username) }}" class="profile-sync-banner">
+          <span class="profile-sync-score">{{ taste_sync.match_percent }}% taste sync</span>
+          <span class="profile-sync-sep" aria-hidden="true">&middot;</span>
+          <span>{{ taste_sync.shared_count }} shared {{ "title" if taste_sync.shared_count == 1 else "titles" }}</span>
+          <span aria-hidden="true">&#8599;</span>
         </a>
         {% endif %}
+
+        <div class="profile-actions">
+          {% if is_friend_profile %}
+          <a href="{{ url_for('social.compare_taste', username=profile_username) }}" class="profile-btn profile-btn-primary">
+            <i class="fa-solid fa-code-compare" aria-hidden="true"></i>
+            <span>Compare taste</span>
+          </a>
+          <a href="{{ library_url }}" class="profile-btn profile-btn-secondary">
+            <i class="fa-solid fa-clapperboard" aria-hidden="true"></i>
+            <span>View library</span>
+          </a>
+          <a href="{{ url_for('social.search_friends') }}" class="profile-btn profile-btn-secondary">
+            <i class="fa-solid fa-arrow-left" aria-hidden="true"></i>
+            <span>Friends</span>
+          </a>
+          {% else %}
+          <a href="{{ library_url }}" class="profile-btn profile-btn-primary">
+            <i class="fa-solid fa-clapperboard" aria-hidden="true"></i>
+            <span>Open library</span>
+          </a>
+          <button type="button" class="profile-btn profile-btn-secondary" onclick="window.openWhatsNew()">
+            <i class="fa-solid fa-mobile-screen" aria-hidden="true"></i>
+            <span>App &amp; updates</span>
+          </button>
+          <a href="{{ url_for('auth.logout') }}" class="profile-btn profile-btn-danger">
+            <i class="fa-solid fa-arrow-right-from-bracket" aria-hidden="true"></i>
+            <span>Sign out</span>
+          </a>
+          {% endif %}
+        </div>
       </div>
+
+      <!-- Right: Crowned Canon (4-Film Poster Shelf) -->
+      <aside class="profile-canon-col" aria-label="Crowned canon">
+        <div class="profile-canon-head">
+          <p class="profile-canon-label">Crowned canon</p>
+          <span class="profile-canon-sub">Highest rated</span>
+        </div>
+
+        <div class="profile-canon-grid">
+          {% for item in crowned_canon %}
+          <a
+            href="#"
+            class="canon-card trigger-movie-drawer"
+            data-movie-drawer="true"
+            data-title="{{ item.movie }}"
+            data-year="{{ item.p_year }}"
+            data-poster="{{ item.poster }}"
+            data-director="{{ item.director }}"
+            data-tv="{{ item.tv_show }}"
+            data-tmdb-id="{{ item.tmdb_id }}"
+            title="Open {{ item.movie }} details"
+          >
+            <div class="canon-poster-frame">
+              {% if item.has_poster %}
+              <img
+                src="{{ item.poster }}"
+                alt="{{ item.movie }}"
+                loading="lazy"
+                onerror="this.onerror=null;this.style.display='none';"
+              />
+              {% else %}
+              <span class="canon-no-poster">{{ item.movie }}</span>
+              {% endif %}
+              <div class="canon-badge-float">
+                {{ render_sentiment_badge(item.rating, compact=True) }}
+              </div>
+            </div>
+            <div class="canon-caption">
+              <span class="canon-title">{{ item.movie }}</span>
+              <span class="canon-year">{{ item.p_year if item.p_year else '—' }}</span>
+            </div>
+          </a>
+          {% endfor %}
+
+          {% if crowned_canon|length < 4 %}
+            {% for _ in range(4 - crowned_canon|length) %}
+            <div class="canon-empty-slot" aria-hidden="true">
+              {% if loop.first and crowned_canon|length == 0 %}Rate favorites to fill canon{% else %}—{% endif %}
+            </div>
+            {% endfor %}
+          {% endif %}
+        </div>
+      </aside>
     </div>
   </section>
 
-  <!-- Minimal Transparent Tab Bar -->
-  <nav class="profile-nav-tabs-minimal" role="tablist" aria-label="Profile Sections">
-    <button type="button" class="profile-tab-btn-min is-active" data-tab="tab-overview" role="tab" aria-selected="true">
-      <span class="tab-bracket tab-open">&gt;</span> <span class="tab-name">OVERVIEW</span> <span class="tab-bracket tab-close">&lt;</span>
-    </button>
-    <button type="button" class="profile-tab-btn-min" data-tab="tab-genome" role="tab" aria-selected="false">
-      <span class="tab-bracket tab-open">[</span> <span class="tab-name">TASTE GENOME</span> <span class="tab-bracket tab-close">]</span>
-    </button>
-    <button type="button" class="profile-tab-btn-min" data-tab="tab-habits" role="tab" aria-selected="false">
-      <span class="tab-bracket tab-open">[</span> <span class="tab-name">HABITS</span> <span class="tab-bracket tab-close">]</span>
-    </button>
-    {% if not is_friend_profile %}
-    <button type="button" class="profile-tab-btn-min" data-tab="tab-data" role="tab" aria-selected="false">
-      <span class="tab-bracket tab-open">[</span> <span class="tab-name">DATA</span> <span class="tab-bracket tab-close">]</span>
-    </button>
-    {% endif %}
-  </nav>
-
-  <!-- TAB 1: OVERVIEW -->
-  <div id="tab-overview" class="profile-tab-pane is-active" role="tabpanel">
-    <!-- Minimal 2x2 Stat Matrix -->
-    <div class="profile-stat-matrix-minimal">
-      <div class="stat-min-cell">
-        <div class="stat-min-label">&gt; TOTAL_LOGGED</div>
-        <div class="stat-min-value text-cyan">{{ length }}</div>
-        <div class="stat-min-sub">All-time titles</div>
-      </div>
-
-      <div class="stat-min-cell">
-        <div class="stat-min-label">&gt; THIS_MONTH</div>
-        <div class="stat-min-value text-gold">{{ length_month }}</div>
-        <div class="stat-min-sub">Active cadence</div>
-      </div>
-
-      <div class="stat-min-cell">
-        <div class="stat-min-label">&gt; AVG_RATING</div>
-        <div class="stat-min-value text-emerald">★ {{ avg_rating }}</div>
-        <div class="stat-min-sub">Out of 5.0</div>
-      </div>
-
-      <div class="stat-min-cell">
-        <div class="stat-min-label">&gt; REWATCH_RATE</div>
-        <div class="stat-min-value text-lavender">{{ rewatch_rate }}%</div>
-        <div class="stat-min-sub">{{ rewatch_count }} rewatches</div>
+  <!-- 2. INTEGRATED HAIRLINE TAB BAR -->
+  <div class="profile-tabs-shell">
+    <div class="profile-inner">
+      <div class="profile-tabs" role="tablist" aria-label="Profile sections">
+        <button
+          type="button"
+          id="tab-btn-overview"
+          class="profile-tab-btn"
+          data-tab="tab-overview"
+          role="tab"
+          aria-selected="true"
+          aria-controls="tab-overview"
+          tabindex="0"
+        >
+          Overview
+        </button>
+        <button
+          type="button"
+          id="tab-btn-genome"
+          class="profile-tab-btn"
+          data-tab="tab-genome"
+          role="tab"
+          aria-selected="false"
+          aria-controls="tab-genome"
+          tabindex="-1"
+        >
+          Taste &amp; eras
+        </button>
+        <button
+          type="button"
+          id="tab-btn-habits"
+          class="profile-tab-btn"
+          data-tab="tab-habits"
+          role="tab"
+          aria-selected="false"
+          aria-controls="tab-habits"
+          tabindex="-1"
+        >
+          Rhythm &amp; habits
+        </button>
+        {% if not is_friend_profile %}
+        <button
+          type="button"
+          id="tab-btn-data"
+          class="profile-tab-btn"
+          data-tab="tab-data"
+          role="tab"
+          aria-selected="false"
+          aria-controls="tab-data"
+          tabindex="-1"
+        >
+          Account &amp; data
+        </button>
+        {% endif %}
       </div>
     </div>
+  </div>
 
-    <!-- Rating Distribution Histogram (Minimalist) -->
-    <section class="profile-min-section">
-      <div class="section-min-heading">
-        <span class="sect-symbol">//</span> RATING DISTRIBUTION
-      </div>
-      <div class="sentiment-min-wrap">
-        {% for bar in ratings_histogram %}
-        <div class="sentiment-min-row">
-          <span class="sentiment-min-star">{{ bar.label }}</span>
-          <div class="sentiment-min-track">
-            <div class="sentiment-min-fill fill-star-{{ bar.stars }}" style="width: {{ bar.pct }}%;"></div>
-          </div>
-          <span class="sentiment-min-meta">
-            <strong>{{ bar.count }}</strong> <span class="meta-faint">({{ bar.pct }}%)</span>
-          </span>
+  <!-- 3. WORKSPACE BODY -->
+  <div class="profile-inner profile-workspace">
+    <!-- TAB 1: OVERVIEW -->
+    <section id="tab-overview" class="profile-tab-pane is-active" role="tabpanel" aria-labelledby="tab-btn-overview">
+      <!-- 5-Column Typographic KPI Strip -->
+      <div class="profile-ledger" aria-label="Key viewing statistics">
+        <div class="profile-ledger-item">
+          <span class="profile-ledger-label">Total watched</span>
+          <span class="profile-ledger-value">{{ length }}</span>
+          <span class="profile-ledger-sub">{{ movie_count }} {{ "film" if movie_count == 1 else "films" }} &middot; {{ tv_count }} {{ "series" if tv_count == 1 else "series" }}</span>
         </div>
-        {% endfor %}
+
+        <div class="profile-ledger-item">
+          <span class="profile-ledger-label">In {{ current_year }}</span>
+          <span class="profile-ledger-value">{{ yearly_count }}</span>
+          <span class="profile-ledger-sub">{{ length_month }} this month</span>
+        </div>
+
+        <div class="profile-ledger-item">
+          <span class="profile-ledger-label">Screen time</span>
+          <span class="profile-ledger-value">~{{ total_hours_watched }}h</span>
+          <span class="profile-ledger-sub">{{ total_days_watched }} days watched</span>
+        </div>
+
+        <div class="profile-ledger-item">
+          <span class="profile-ledger-label">Cinema share</span>
+          <span class="profile-ledger-value">{{ cinema_rate }}%</span>
+          <span class="profile-ledger-sub">{{ cinema_count }} big-screen {{ "trip" if cinema_count == 1 else "trips" }}</span>
+        </div>
+
+        <div class="profile-ledger-item">
+          <span class="profile-ledger-label">Rewatch rate</span>
+          <span class="profile-ledger-value">{{ rewatch_rate }}%</span>
+          <span class="profile-ledger-sub">{{ rewatch_count }} {{ "rewatch" if rewatch_count == 1 else "rewatches" }}</span>
+        </div>
+      </div>
+
+      <!-- Asymmetric Split: Sentiment Distribution | Auteur Index -->
+      <div class="profile-overview-grid">
+        <section aria-labelledby="ratings-heading">
+          <header class="profile-section-head">
+            <div>
+              <p class="profile-section-eyebrow">Sentiment spread</p>
+              <h2 id="ratings-heading" class="profile-section-title">Rating distribution</h2>
+            </div>
+            <span class="profile-temperament-pill">
+              {{ critic_temperament }} &middot; {{ avg_rating }}/5 avg
+            </span>
+          </header>
+
+          {% if length > 0 %}
+          <div class="profile-rating-list">
+            {% for bar in ratings_histogram %}
+            {% set tier_name = rating_names.get(bar.stars, '') %}
+            <div class="profile-rating-row rating-tier-{{ bar.stars }}">
+              {{ render_sentiment_badge(bar.stars, show_label=True) }}
+              <div class="profile-rating-track" role="img" aria-label="{{ tier_name }}: {{ bar.count }} titles, {{ bar.pct }} percent">
+                <div class="profile-rating-fill" style="width: {{ bar.pct }}%;"></div>
+              </div>
+              <span class="profile-rating-meta">
+                <strong>{{ bar.count }}</strong> <span class="profile-rating-pct">({{ bar.pct }}%)</span>
+              </span>
+            </div>
+            {% endfor %}
+          </div>
+          <p class="profile-rating-footnote">
+            {{ positive_rate }}% of rated titles earned Great or Masterpiece across {{ length }} logged {{ "title" if length == 1 else "titles" }}.
+          </p>
+          {% else %}
+          <div class="profile-empty-state">
+            <h3>No ratings logged yet</h3>
+            <p>Once films are logged and rated, the sentiment spread will appear here.</p>
+            {% if not is_friend_profile %}
+            <a href="/add_movie">Log your first film &#8599;</a>
+            {% endif %}
+          </div>
+          {% endif %}
+        </section>
+
+        <section class="profile-overview-side" aria-labelledby="directors-heading">
+          <header class="profile-section-head">
+            <div>
+              <p class="profile-section-eyebrow">Auteur index</p>
+              <h2 id="directors-heading" class="profile-section-title">Most watched directors</h2>
+            </div>
+            <span class="profile-section-aside">{{ unique_directors }} total</span>
+          </header>
+
+          {% if top_directors_ranked %}
+          <ol class="profile-directors-list">
+            {% for item in top_directors_ranked %}
+            <li class="profile-director-row">
+              <span class="profile-director-left">
+                <span class="profile-director-rank">{{ "%02d"|format(loop.index) }}</span>
+                <span class="profile-director-info">
+                  <span class="profile-director-name">{{ item.director }}</span>
+                  {% if item.top_film %}
+                  <span class="profile-director-best">Standout: {{ item.top_film }}</span>
+                  {% endif %}
+                </span>
+              </span>
+              <span class="profile-director-stats">
+                <span class="profile-director-count">{{ item.count }} {{ "film" if item.count == 1 else "films" }}</span>
+                {% if item.avg_rating is not none %}
+                <span class="profile-director-avg">{{ item.avg_rating }}/5</span>
+                {% endif %}
+              </span>
+            </li>
+            {% endfor %}
+          </ol>
+          {% else %}
+          <p class="profile-directors-empty">Log films to surface favorite directors here.</p>
+          {% endif %}
+        </section>
       </div>
     </section>
+
+    <!-- TAB 2: TASTE & ERAS -->
+    <section id="tab-genome" class="profile-tab-pane" role="tabpanel" aria-labelledby="tab-btn-genome" hidden>
+      <header class="profile-section-head">
+        <div>
+          <p class="profile-section-eyebrow">Genre &amp; era footprint</p>
+          <h2 class="profile-section-title">Taste &amp; eras</h2>
+        </div>
+        <span class="profile-section-aside">{{ unique_genres }} unique {{ "genre" if unique_genres == 1 else "genres" }}</span>
+      </header>
+
+      <!-- 2-Column Editorial Insight Callouts -->
+      <div class="profile-insights-row">
+        <article class="profile-insight-card">
+          <p class="profile-insight-kicker">Genre affinity</p>
+          <div class="profile-insight-pair">
+            <div class="profile-insight-stat">
+              <span class="profile-insight-label">Most watched</span>
+              <span class="profile-insight-val">{{ most_watched_genre.genre if most_watched_genre else '—' }}</span>
+              <span class="profile-insight-note">
+                {% if most_watched_genre %}{{ most_watched_genre.count }} {{ "title" if most_watched_genre.count == 1 else "titles" }}{% else %}No genres yet{% endif %}
+              </span>
+            </div>
+            <div class="profile-insight-stat">
+              <span class="profile-insight-label">Highest rated</span>
+              <span class="profile-insight-val">{{ highest_rated_genre.genre if highest_rated_genre else '—' }}</span>
+              <span class="profile-insight-note">
+                {% if highest_rated_genre %}{{ highest_rated_genre.avg_rating }}/5 avg ({{ highest_rated_genre.count }}){% else %}No ratings yet{% endif %}
+              </span>
+            </div>
+          </div>
+        </article>
+
+        <article class="profile-insight-card">
+          <p class="profile-insight-kicker">Cinema time span</p>
+          <div class="profile-insight-trio">
+            <div class="profile-insight-stat">
+              <span class="profile-insight-label">Peak decade</span>
+              <span class="profile-insight-val">{{ peak_decade.decade if peak_decade else '—' }}</span>
+              <span class="profile-insight-note">
+                {% if peak_decade %}{{ peak_decade.pct }}% of archive{% else %}—{% endif %}
+              </span>
+            </div>
+            <div class="profile-insight-stat">
+              <span class="profile-insight-label">Median year</span>
+              <span class="profile-insight-val">{{ median_release_year if median_release_year else '—' }}</span>
+              <span class="profile-insight-note">Center of catalog</span>
+            </div>
+            <div class="profile-insight-stat">
+              <span class="profile-insight-label">Oldest title</span>
+              <span class="profile-insight-val">{{ oldest_film.year if oldest_film else '—' }}</span>
+              <span class="profile-insight-note" title="{{ oldest_film.movie if oldest_film else '' }}">{{ oldest_film.movie if oldest_film else '—' }}</span>
+            </div>
+          </div>
+        </article>
+      </div>
+
+      <div class="profile-panel-grid">
+        <article class="profile-panel span-full">
+          <header class="profile-panel-head">
+            <h3 class="profile-panel-title">Release decades</h3>
+            <span class="profile-panel-kicker">By release year</span>
+          </header>
+          <div class="profile-panel-body">
+            <div id="decades-chart" class="profile-chart-host"></div>
+          </div>
+        </article>
+
+        <article class="profile-panel">
+          <header class="profile-panel-head">
+            <h3 class="profile-panel-title">Genres radar</h3>
+            <span class="profile-panel-kicker">Top 10</span>
+          </header>
+          <div class="profile-panel-body">
+            <div id="radar-chart" class="profile-chart-host"></div>
+          </div>
+        </article>
+
+        <article class="profile-panel">
+          <header class="profile-panel-head">
+            <h3 class="profile-panel-title">Top 6 genres</h3>
+            <span class="profile-panel-kicker">Volume &amp; avg score</span>
+          </header>
+          <div class="profile-panel-body">
+            <div id="bar-chart" class="profile-chart-host"></div>
+          </div>
+        </article>
+
+        <article class="profile-panel span-full">
+          <header class="profile-panel-head">
+            <h3 class="profile-panel-title">Catalog diversity</h3>
+            <span class="profile-panel-kicker">Directors &amp; genres</span>
+          </header>
+          <div class="profile-panel-body">
+            <div id="diversity-chart" class="profile-chart-host"></div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- TAB 3: RHYTHM & HABITS -->
+    <section id="tab-habits" class="profile-tab-pane" role="tabpanel" aria-labelledby="tab-btn-habits" hidden>
+      <header class="profile-section-head">
+        <div>
+          <p class="profile-section-eyebrow">Watch cadence</p>
+          <h2 class="profile-section-title">Rhythm &amp; habits</h2>
+        </div>
+        <span class="profile-section-aside">{{ avg_movies_per_month }} titles / active month</span>
+      </header>
+
+      <!-- 52-Week Screening Calendar Heatmap -->
+      <article class="profile-panel profile-heatmap-panel">
+        <header class="profile-panel-head">
+          <h3 class="profile-panel-title">Screening calendar</h3>
+          <span class="profile-panel-kicker">{{ heatmap_total_year }} {{ "title" if heatmap_total_year == 1 else "titles" }} in the last 12 months</span>
+        </header>
+        <div class="profile-panel-body">
+          <div class="heatmap-scroll">
+            <div class="heatmap-inner">
+              <div class="heatmap-months" aria-hidden="true">
+                {% for m in heatmap_months %}
+                <span class="heatmap-month-label" style="--col: {{ m.col }};">{{ m.label }}</span>
+                {% endfor %}
+              </div>
+              <div class="heatmap-body">
+                <div class="heatmap-weekdays" aria-hidden="true">
+                  <span>Mon</span>
+                  <span></span>
+                  <span>Wed</span>
+                  <span></span>
+                  <span>Fri</span>
+                  <span></span>
+                  <span></span>
+                </div>
+                <div class="heatmap-grid" role="img" aria-label="52-week screening activity calendar with {{ heatmap_total_year }} titles logged">
+                  {% for week in heatmap_weeks %}
+                  <div class="heatmap-week">
+                    {% for day in week %}
+                    <span
+                      class="heatmap-cell level-{{ day.level }}{% if day.is_future %} is-future{% endif %}"
+                      {% if not day.is_future %}title="{{ day.tooltip }}"{% endif %}
+                    ></span>
+                    {% endfor %}
+                  </div>
+                  {% endfor %}
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="heatmap-footer">
+            <span>Hover any day to inspect screening dates and titles.</span>
+            <span class="heatmap-legend" aria-hidden="true">
+              <span>Less</span>
+              <span class="heatmap-cell level-0"></span>
+              <span class="heatmap-cell level-1"></span>
+              <span class="heatmap-cell level-2"></span>
+              <span class="heatmap-cell level-3"></span>
+              <span class="heatmap-cell level-4"></span>
+              <span>More</span>
+            </span>
+          </div>
+        </div>
+      </article>
+
+      <!-- 3-Column Habit Ritual Callouts -->
+      <div class="profile-rituals-grid">
+        <article class="ritual-card">
+          <div>
+            <p class="profile-insight-kicker">Weekly ritual</p>
+            <div class="ritual-big-val">{{ peak_weekday.full if peak_weekday else '—' }}</div>
+            <p class="ritual-sub">
+              {% if peak_weekday %}{{ peak_weekday.pct }}% of dated screenings fall on {{ peak_weekday.full }}s{% else %}Log dated watches to reveal your peak night{% endif %}
+            </p>
+          </div>
+          <div class="weekday-bars" aria-label="Screenings by day of week">
+            {% for day in weekday_distribution %}
+            <div class="weekday-col{% if day.is_peak %} is-peak{% endif %}" title="{{ day.full }}: {{ day.count }} ({{ day.pct }}%)">
+              <div class="weekday-track">
+                <div class="weekday-fill" style="height: {{ day.bar_pct }}%;"></div>
+              </div>
+              <span class="weekday-label">{{ day.short[0] }}</span>
+            </div>
+            {% endfor %}
+          </div>
+        </article>
+
+        <article class="ritual-card">
+          <div>
+            <p class="profile-insight-kicker">Active streak</p>
+            <div class="ritual-big-val">{{ current_month_streak }} {{ "month" if current_month_streak == 1 else "months" }}</div>
+            <p class="ritual-sub">Current consecutive months with at least one logged title.</p>
+          </div>
+          <p class="profile-section-aside">Longest run: {{ longest_month_streak }} {{ "month" if longest_month_streak == 1 else "months" }}</p>
+        </article>
+
+        <article class="ritual-card">
+          <div>
+            <p class="profile-insight-kicker">Record month</p>
+            <div class="ritual-big-val">{{ record_month.label if record_month else '—' }}</div>
+            <p class="ritual-sub">
+              {% if record_month %}{{ record_month.count }} {{ "title" if record_month.count == 1 else "titles" }} logged in your busiest month on record.{% else %}No monthly peak recorded yet.{% endif %}
+            </p>
+          </div>
+          <p class="profile-section-aside">Avg pace: {{ avg_movies_per_month }} / month</p>
+        </article>
+      </div>
+
+      <div class="profile-panel-grid">
+        <article class="profile-panel">
+          <header class="profile-panel-head">
+            <h3 class="profile-panel-title">Monthly activity</h3>
+            <span class="profile-panel-kicker">All-time seasonal</span>
+          </header>
+          <div class="profile-panel-body">
+            <div id="line-chart" class="profile-chart-host"></div>
+          </div>
+        </article>
+
+        <article class="profile-panel">
+          <header class="profile-panel-head">
+            <h3 class="profile-panel-title">3-year timeline</h3>
+            <span class="profile-panel-kicker">Year over year</span>
+          </header>
+          <div class="profile-panel-body">
+            <div id="yearly-monthly-line-chart" class="profile-chart-host"></div>
+          </div>
+        </article>
+
+        <article class="profile-panel">
+          <header class="profile-panel-head">
+            <h3 class="profile-panel-title">Movies vs. TV shows</h3>
+            <span class="profile-panel-kicker">By month</span>
+          </header>
+          <div class="profile-panel-body">
+            <div id="tv-vs-movies-chart" class="profile-chart-host"></div>
+          </div>
+        </article>
+
+        <article class="profile-panel">
+          <header class="profile-panel-head">
+            <h3 class="profile-panel-title">Cinema vs. rewatches</h3>
+            <span class="profile-panel-kicker">Viewing context</span>
+          </header>
+          <div class="profile-panel-body">
+            <div id="habit-counts-chart" class="profile-chart-host"></div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    {% if not is_friend_profile %}
+    <!-- TAB 4: ACCOUNT & DATA -->
+    <section id="tab-data" class="profile-tab-pane" role="tabpanel" aria-labelledby="tab-btn-data" hidden>
+      <header class="profile-section-head">
+        <div>
+          <p class="profile-section-eyebrow">Export &amp; security</p>
+          <h2 class="profile-section-title">Account &amp; data</h2>
+        </div>
+        <span class="profile-section-aside">{{ length }} archived {{ "entry" if length == 1 else "entries" }}</span>
+      </header>
+
+      <div class="profile-panel-grid">
+        <article class="profile-panel">
+          <header class="profile-panel-head">
+            <h3 class="profile-panel-title">Library backup</h3>
+            <span class="profile-panel-kicker">CSV export</span>
+          </header>
+          <div class="profile-panel-body">
+            <p class="profile-data-copy">
+              Export your complete Kineto film log—including ratings, release years, directors, genres, watch dates, and cinema/rewatch flags—as a portable CSV file.
+            </p>
+            <div class="profile-data-actions">
+              <a href="/api/export_csv" class="profile-btn profile-btn-primary">
+                <i class="fa-solid fa-download" aria-hidden="true"></i>
+                <span>Download CSV backup</span>
+              </a>
+            </div>
+          </div>
+        </article>
+
+        <article class="profile-panel">
+          <header class="profile-panel-head">
+            <h3 class="profile-panel-title">Account &amp; session</h3>
+            <span class="profile-panel-kicker">Management</span>
+          </header>
+          <div class="profile-panel-body">
+            <p class="profile-data-copy">
+              Update your account credentials, check Kineto release notes and app installation tips, or end your current session.
+            </p>
+            <div class="profile-data-actions">
+              <a href="/passwordreset" class="profile-btn profile-btn-secondary">
+                <i class="fa-solid fa-key" aria-hidden="true"></i>
+                <span>Change password</span>
+              </a>
+              <button type="button" class="profile-btn profile-btn-secondary" onclick="window.openWhatsNew()">
+                <i class="fa-solid fa-mobile-screen" aria-hidden="true"></i>
+                <span>App &amp; updates</span>
+              </button>
+              <a href="/logout" class="profile-btn profile-btn-danger">
+                <i class="fa-solid fa-arrow-right-from-bracket" aria-hidden="true"></i>
+                <span>Sign out</span>
+              </a>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+    {% endif %}
   </div>
-
-  <!-- TAB 2: TASTE GENOME -->
-  <div id="tab-genome" class="profile-tab-pane" role="tabpanel" style="display: none;">
-    <div class="profile-charts-grid">
-      <div class="profile-min-section">
-        <div class="section-min-heading">
-          <span class="sect-symbol">//</span> GENRES RADAR DISTRIBUTION
-        </div>
-        <div class="charts-card-min">
-          <div id="radar-chart"></div>
-        </div>
-      </div>
-
-      <div class="profile-min-section">
-        <div class="section-min-heading">
-          <span class="sect-symbol">//</span> TOP 6 GENRES FREQUENCY
-        </div>
-        <div class="charts-card-min">
-          <div id="bar-chart"></div>
-        </div>
-      </div>
-
-      <div class="profile-min-section span-full">
-        <div class="section-min-heading">
-          <span class="sect-symbol">//</span> CATALOG DIVERSITY
-        </div>
-        <div class="charts-card-min">
-          <div id="diversity-chart"></div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- TAB 3: HABITS & CINEMA -->
-  <div id="tab-habits" class="profile-tab-pane" role="tabpanel" style="display: none;">
-    <div class="profile-charts-grid">
-      <div class="profile-min-section">
-        <div class="section-min-heading">
-          <span class="sect-symbol">//</span> CINEMA VIEWINGS VS REWATCHES
-        </div>
-        <div class="charts-card-min">
-          <div id="habit-counts-chart"></div>
-        </div>
-      </div>
-
-      <div class="profile-min-section">
-        <div class="section-min-heading">
-          <span class="sect-symbol">//</span> TV SHOWS VS FEATURE FILMS
-        </div>
-        <div class="charts-card-min">
-          <div id="tv-vs-movies-chart"></div>
-        </div>
-      </div>
-
-      <div class="profile-min-section">
-        <div class="section-min-heading">
-          <span class="sect-symbol">//</span> MONTHLY WATCH ACTIVITY
-        </div>
-        <div class="charts-card-min">
-          <div id="line-chart"></div>
-        </div>
-      </div>
-
-      <div class="profile-min-section">
-        <div class="section-min-heading">
-          <span class="sect-symbol">//</span> LONG-TERM TIMELINE
-        </div>
-        <div class="charts-card-min">
-          <div id="yearly-monthly-line-chart"></div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  {% if not is_friend_profile %}
-  <!-- TAB 4: DATA & EXPORT -->
-  <div id="tab-data" class="profile-tab-pane" role="tabpanel" style="display: none;">
-    <div class="profile-charts-grid">
-      <div class="profile-min-section">
-        <div class="section-min-heading">
-          <span class="sect-symbol">💾</span> DATABASE EXPORT & BACKUP
-        </div>
-        <p class="data-min-text">
-          Export your complete Kineto film log with ratings, release years, directors, genres, and viewing context as a portable CSV spreadsheet.
-        </p>
-        <div class="data-min-actions">
-          <a href="/api/export_csv" class="btn-min-cta btn-min-cyan">
-            [ ⤓ DOWNLOAD .CSV BACKUP ]
-          </a>
-        </div>
-      </div>
-
-      <div class="profile-min-section">
-        <div class="section-min-heading">
-          <span class="sect-symbol">⎋</span> ACCOUNT MANAGEMENT
-        </div>
-        <div class="data-min-actions">
-          <a href="/passwordreset" class="btn-min-cta btn-min-lavender">
-            [ CHANGE PASSWORD ]
-          </a>
-          <a href="/logout" class="btn-min-cta btn-min-danger">
-            [ LOGOUT SESSION ]
-          </a>
-        </div>
-      </div>
-    </div>
-  </div>
-  {% endif %}
-</div>
 </main>
 
 <!-- ApexCharts library -->
@@ -239,5 +624,5 @@
   crossorigin="anonymous"
   referrerpolicy="no-referrer"
 ></script>
-<script src="/static/js/profile.js?v=5.7"></script>
+<script src="/static/js/profile.js?v=6.1"></script>
 {% endblock %}
