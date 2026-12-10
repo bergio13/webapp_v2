@@ -297,7 +297,7 @@ def discover_map():
         ranking_key = fingerprint(history, watch_items, [snapshot["version"], candidates])
     else:
         candidates, ranking_key = _ranked_discover_items(snapshot, history, watch_items)
-    key = f"discover-map:v10:{current_user.id}:{preview}:{ranking_key}"
+    key = f"discover-map:v12:{current_user.id}:{preview}:{ranking_key}"
     result = cache.get(key)
     if result is None:
         result = build_map(snapshot, history, candidates, watch_items)

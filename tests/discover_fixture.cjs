@@ -62,11 +62,11 @@ function discoverPage(payload, respond, {stacked = false} = {}) {
   const root = new Element('main');
   ids.discover = root;
   for (const name of [
-    'map', 'stage-wrap', 'region-bar', 'recommendations-view', 'rec-tab-count', 'scopes',
+    'map', 'stage-wrap', 'recommendations-view', 'rec-tab-count', 'scopes',
     'results', 'status', 'map-workspace',
     'selection', 'search', 'genre', 'filters', 'filter-count', 'mobile-picks', 'picks-list',
     'more-picks', 'extra-picks', 'disliked-toggle', 'notice', 'notice-title', 'notice-copy',
-    'retry', 'clear', 'use-grid', 'count', 'map-size', 'coverage', 'zoom-in', 'zoom-out',
+    'retry', 'clear', 'use-grid', 'count', 'coverage', 'zoom-in', 'zoom-out',
     'fit', 'panel-mode', 'model-badge', 'semaxis-bar', 'semaxis-xneg', 'semaxis-xpos',
     'semaxis-yneg', 'semaxis-ypos', 'semaxis-apply', 'semaxis-ortho',
     'geodesic-tray', 'geodesic-title', 'geodesic-strip', 'geodesic-close',

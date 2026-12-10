@@ -48,10 +48,88 @@ def test_map_bounds_landmarks_and_discoveries_without_exposing_vectors(app_modul
         pairs.add(tuple(sorted((link["source"], link["target"]))))
     assert len(pairs) == len(data["links"]) <= 900
     assert all(
-        link.get("kind") in {"director", "embedding", "genre"} and isinstance(link.get("reason"), str) and link["reason"]
+        link.get("kind") in {"taste", "director", "lineage", "embedding", "genre"}
+        and isinstance(link.get("reason"), str)
+        and link["reason"]
         for link in data["links"]
     )
     assert data == build_map({"items": items, "dimensions": 2, "version": "test"}, history, items)
+
+
+def test_map_links_surface_taste_anchors_and_creative_lineage(app_module):
+    from services.discovery_map import build_map
+
+    items = [
+        dict(
+            title="Coraline",
+            tmdb_id=14836,
+            year=2009,
+            director="Henry Selick",
+            studios="LAIKA, Pandemonium",
+            keywords="stop motion, parallel world, based on novel or book",
+            genres="Animation, Family, Fantasy, Horror",
+            embedding=[0.8, 0.5, 0.1, 0.0],
+        ),
+        dict(
+            title="Wildwood",
+            tmdb_id=791523,
+            year=2026,
+            director="Travis Knight",
+            studios="LAIKA",
+            keywords="stop motion, horse, oregon, based on novel or book",
+            genres="Animation, Adventure, Fantasy",
+            embedding=[0.75, 0.45, 0.25, 0.0],
+        ),
+        dict(
+            title="Generic Adventure",
+            tmdb_id=99999,
+            year=2025,
+            director="Other Dir",
+            studios="Warner Bros. Pictures",
+            keywords="horse, oregon",
+            genres="Animation, Adventure, Fantasy",
+            embedding=[0.78, 0.42, 0.28, 0.0],
+        ),
+    ]
+    history = [{"movie": "Coraline", "tmdb_id": 14836, "rating": 5, "v_date": "2025-01-01"}]
+    data = build_map({"items": items, "dimensions": 4, "version": "lineage-test"}, history, items)
+
+    by_pair = {tuple(sorted((link["source"], link["target"]))): link for link in data["links"]}
+    ww_cor = by_pair.get(("movie:14836", "movie:791523"))
+    assert ww_cor is not None
+    assert ww_cor["kind"] == "taste"
+    assert "LAIKA" in ww_cor["reason"] and "stop motion" in ww_cor["reason"]
+    # Plot nouns like 'horse' / 'oregon' must NOT create bogus lineage links
+    ww_gen = by_pair.get(("movie:791523", "movie:99999"))
+    assert ww_gen is None or ww_gen["kind"] != "lineage"
+
+
+def test_map_bounds_causal_taste_links_per_watched_and_unwatched_film(app_module):
+    from collections import Counter
+
+    from services.discovery_map import build_map
+
+    # 3 watched favorites and 30 identical-direction unwatched recommendations
+    items = [film(i) for i in range(1, 34)]
+    history = [
+        {"movie": f"Film {i}", "tmdb_id": i, "rating": 5, "v_date": f"2025-01-0{i}"}
+        for i in (1, 2, 3)
+    ]
+    data = build_map({"items": items, "dimensions": 2, "version": "taste-cap"}, history, items)
+    watched_ids = {n["id"] for n in data["nodes"] if n["is_watched"]}
+    watched_taste = Counter()
+    rec_taste = Counter()
+    for link in data["links"]:
+        if link["kind"] != "taste":
+            continue
+        for nid in (link["source"], link["target"]):
+            if nid in watched_ids:
+                watched_taste[nid] += 1
+            else:
+                rec_taste[nid] += 1
+
+    assert watched_taste and max(watched_taste.values()) <= 4
+    assert rec_taste and max(rec_taste.values()) <= 2
 
 
 def test_map_matches_history_and_legacy_candidates_without_duplicate_landmarks(app_module):
@@ -264,7 +342,7 @@ def test_discover_page_has_shared_theme_and_accessible_controls(app_module):
         login_user(User(id=42, username="tester", email="test@example.com"))
         html = discover()
     assert "discover-map-page" in html and "partials/_discover.css" in html
-    assert 'class="discover-masthead"' not in html
+    assert 'class="discover-masthead"' in html
     assert "FOLLOW YOUR CURIOSITY" not in html
     assert 'aria-label="Discover view"' in html
     assert 'aria-label="Watch status"' in html

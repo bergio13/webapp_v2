@@ -3,68 +3,78 @@
 
   const THEMES = {
     light: {
-      bg: '#fbfaf7',
-      grid: 'rgba(21, 23, 28, 0.065)',
-      axis: 'rgba(21, 23, 28, 0.22)',
-      axisText: '#5a6270',
-      clusterText: 'rgba(21, 23, 28, 0.42)',
-      contourPosFill: 'rgba(194, 65, 12, 0.045)',
-      contourPosLine: 'rgba(194, 65, 12, 0.28)',
-      contourPosStrong: 'rgba(194, 65, 12, 0.46)',
-      contourNegLine: 'rgba(190, 18, 60, 0.26)',
-      linkAmbient: 'rgba(21, 23, 28, 0.08)',
-      linkSemantic: '#1d4ed8',
-      linkBridge: '#c2410c',
-      geodesicLine: '#1d4ed8',
-      geodesicHalo: 'rgba(29, 78, 216, 0.16)',
-      watchedFill: '#c2410c',
-      watchedStroke: '#fbfaf7',
-      unwatchedFill: '#fbfaf7',
-      unwatchedStroke: '#475569',
-      topPickFill: '#1d4ed8',
-      watchlistRing: '#c2410c',
-      selectedRing: '#1d4ed8',
-      lensFill: 'rgba(29, 78, 216, 0.06)',
-      lensStroke: 'rgba(29, 78, 216, 0.65)',
-      posterBorder: '#cbd5e1',
-      posterWatchedBorder: '#c2410c',
-      posterSelectedBorder: '#1d4ed8',
-      posterBg: '#ede9e0',
-      labelBg: 'rgba(251, 250, 247, 0.94)',
-      labelBorder: 'rgba(21, 23, 28, 0.18)',
-      labelText: '#15171c'
+      bg: '#faf7fd',
+      grid: 'rgba(101, 67, 164, 0.065)',
+      axis: 'rgba(73, 64, 79, 0.22)',
+      axisText: '#68616f',
+      clusterText: 'rgba(21, 18, 25, 0.42)',
+      contourPosFill: 'rgba(138, 75, 24, 0.045)',
+      contourPosLine: 'rgba(138, 75, 24, 0.26)',
+      contourPosStrong: 'rgba(138, 75, 24, 0.44)',
+      contourNegLine: 'rgba(159, 52, 93, 0.26)',
+      linkAmbient: 'rgba(73, 64, 79, 0.09)',
+      linkTaste: '#8a4b18',
+      linkTasteHalo: 'rgba(138, 75, 24, 0.14)',
+      linkLineage: '#6543a4',
+      linkFallback: 'rgba(104, 97, 111, 0.52)',
+      geodesicLine: '#6543a4',
+      geodesicHalo: 'rgba(101, 67, 164, 0.16)',
+      watchedFill: '#8a4b18',
+      watchedStroke: '#faf7fd',
+      unwatchedFill: '#fdfcfe',
+      unwatchedStroke: '#68616f',
+      topPickFill: '#6543a4',
+      watchlistRing: '#21566d',
+      selectedRing: '#6543a4',
+      lensFill: 'rgba(101, 67, 164, 0.06)',
+      lensStroke: 'rgba(101, 67, 164, 0.65)',
+      posterBorder: '#bdb1cc',
+      posterWatchedBorder: '#8a4b18',
+      posterSelectedBorder: '#6543a4',
+      posterBg: '#f5f1f8',
+      posterShadow: 'rgba(21, 18, 25, 0.24)',
+      posterHoverShadow: 'rgba(21, 18, 25, 0.38)',
+      posterInnerBorder: 'rgba(15, 12, 20, 0.45)',
+      labelBg: 'rgba(253, 252, 254, 0.95)',
+      labelBorder: 'rgba(101, 67, 164, 0.30)',
+      labelText: '#151219'
     },
     dark: {
-      bg: '#0c0f14',
-      grid: 'rgba(226, 234, 246, 0.055)',
-      axis: 'rgba(226, 234, 246, 0.22)',
-      axisText: '#8b99ad',
-      clusterText: 'rgba(226, 234, 246, 0.4)',
-      contourPosFill: 'rgba(242, 140, 75, 0.06)',
-      contourPosLine: 'rgba(242, 140, 75, 0.30)',
-      contourPosStrong: 'rgba(242, 140, 75, 0.52)',
-      contourNegLine: 'rgba(244, 114, 146, 0.30)',
-      linkAmbient: 'rgba(226, 234, 246, 0.075)',
-      linkSemantic: '#58b4ff',
-      linkBridge: '#f28c4b',
-      geodesicLine: '#58b4ff',
-      geodesicHalo: 'rgba(88, 180, 255, 0.20)',
-      watchedFill: '#f28c4b',
-      watchedStroke: '#0c0f14',
-      unwatchedFill: '#131821',
-      unwatchedStroke: '#7c8da3',
-      topPickFill: '#58b4ff',
-      watchlistRing: '#f28c4b',
-      selectedRing: '#58b4ff',
-      lensFill: 'rgba(88, 180, 255, 0.08)',
-      lensStroke: 'rgba(88, 180, 255, 0.72)',
-      posterBorder: '#2a374a',
-      posterWatchedBorder: '#f28c4b',
-      posterSelectedBorder: '#58b4ff',
-      posterBg: '#171e2b',
-      labelBg: 'rgba(13, 17, 24, 0.94)',
-      labelBorder: 'rgba(88, 180, 255, 0.38)',
-      labelText: '#eef2f7'
+      bg: '#111a24',
+      grid: 'rgba(144, 198, 211, 0.06)',
+      axis: 'rgba(144, 198, 211, 0.22)',
+      axisText: '#a9bbc4',
+      clusterText: 'rgba(208, 221, 229, 0.40)',
+      contourPosFill: 'rgba(212, 162, 106, 0.06)',
+      contourPosLine: 'rgba(212, 162, 106, 0.30)',
+      contourPosStrong: 'rgba(212, 162, 106, 0.50)',
+      contourNegLine: 'rgba(239, 180, 181, 0.30)',
+      linkAmbient: 'rgba(144, 198, 211, 0.08)',
+      linkTaste: '#d4a26a',
+      linkTasteHalo: 'rgba(212, 162, 106, 0.16)',
+      linkLineage: '#90c6d3',
+      linkFallback: 'rgba(169, 187, 196, 0.45)',
+      geodesicLine: '#90c6d3',
+      geodesicHalo: 'rgba(144, 198, 211, 0.20)',
+      watchedFill: '#d4a26a',
+      watchedStroke: '#111a24',
+      unwatchedFill: '#1a2634',
+      unwatchedStroke: '#7b97a6',
+      topPickFill: '#7eb5c4',
+      watchlistRing: '#7dbfa3',
+      selectedRing: '#90c6d3',
+      lensFill: 'rgba(126, 181, 196, 0.08)',
+      lensStroke: 'rgba(144, 198, 211, 0.72)',
+      posterBorder: '#374e5e',
+      posterWatchedBorder: '#d4a26a',
+      posterSelectedBorder: '#90c6d3',
+      posterBg: '#1a2634',
+      posterShadow: 'rgba(2, 6, 14, 0.62)',
+      posterHoverShadow: 'rgba(2, 6, 14, 0.84)',
+      posterInnerBorder: 'rgba(4, 8, 16, 0.78)',
+      labelBg: 'rgba(19, 28, 39, 0.94)',
+      labelBorder: 'rgba(126, 181, 196, 0.42)',
+      labelText: '#edf5f8'
     }
   };
 
@@ -264,6 +274,7 @@
     let lensEnabled = true;
 
     const animPos = new Map(); // id -> {x, y, tx, ty}
+    const hoverAnim = new Map(); // id -> 0..1 smooth hover lift progress
     let contourField = null;
     let contourDirty = true;
 
@@ -556,24 +567,7 @@
       const focusId = selectedId || (!lensEnabled ? hoveredId : null);
 
       ctx.save();
-      // Subtle ambient k-NN structure when nothing is locked
-      if (!focusId && geodesicIds.length < 2) {
-        ctx.strokeStyle = palette.linkAmbient;
-        ctx.lineWidth = 0.85;
-        ctx.beginPath();
-        for (const link of allLinks) {
-          if (!visSet.has(link.source) || !visSet.has(link.target)) continue;
-          const a = animPos.get(link.source), b = animPos.get(link.target);
-          if (!a || !b) continue;
-          const [x1, y1] = worldToScreen(a.x, a.y);
-          const [x2, y2] = worldToScreen(b.x, b.y);
-          ctx.moveTo(x1, y1);
-          ctx.lineTo(x2, y2);
-        }
-        ctx.stroke();
-      }
-
-      // Highlighted 1-hop semantic threads for focused film
+      // Highlighted typed connections for focused film (no ambient k-NN cobwebs)
       if (focusId && visSet.has(focusId)) {
         const a = animPos.get(focusId);
         if (a) {
@@ -585,15 +579,43 @@
             const b = animPos.get(other);
             if (!b) continue;
             const [x2, y2] = worldToScreen(b.x, b.y);
-            ctx.strokeStyle = link.kind === 'director' ? palette.linkBridge : palette.linkSemantic;
-            ctx.lineWidth = 1.8;
-            ctx.beginPath();
             const mx = (x1 + x2) / 2 - (y2 - y1) * 0.08;
             const my = (y1 + y2) / 2 + (x2 - x1) * 0.08;
-            ctx.moveTo(x1, y1);
-            ctx.quadraticCurveTo(mx, my, x2, y2);
-            ctx.stroke();
+
+            if (link.kind === 'taste') {
+              ctx.setLineDash([]);
+              ctx.strokeStyle = palette.linkTasteHalo;
+              ctx.lineWidth = 5.5;
+              ctx.beginPath();
+              ctx.moveTo(x1, y1);
+              ctx.quadraticCurveTo(mx, my, x2, y2);
+              ctx.stroke();
+
+              ctx.strokeStyle = palette.linkTaste;
+              ctx.lineWidth = 2.1;
+              ctx.beginPath();
+              ctx.moveTo(x1, y1);
+              ctx.quadraticCurveTo(mx, my, x2, y2);
+              ctx.stroke();
+            } else if (link.kind === 'director' || link.kind === 'lineage') {
+              ctx.setLineDash([6, 4]);
+              ctx.strokeStyle = palette.linkLineage;
+              ctx.lineWidth = 1.8;
+              ctx.beginPath();
+              ctx.moveTo(x1, y1);
+              ctx.quadraticCurveTo(mx, my, x2, y2);
+              ctx.stroke();
+            } else {
+              ctx.setLineDash([2, 3]);
+              ctx.strokeStyle = palette.linkFallback;
+              ctx.lineWidth = 1.3;
+              ctx.beginPath();
+              ctx.moveTo(x1, y1);
+              ctx.quadraticCurveTo(mx, my, x2, y2);
+              ctx.stroke();
+            }
           }
+          ctx.setLineDash([]);
         }
       }
 
@@ -694,47 +716,100 @@
       }
       ctx.restore();
 
-      // Draw crisp non-overlapping poster tiles in reverse priority so focused film stays on top
+      // Draw crisp non-overlapping poster tiles in reverse priority so focused/hovered film stays on top
+      const orderedPosters = posterItems.slice();
+      if (hoveredId) {
+        const hoverIdx = orderedPosters.findIndex(item => item.node.id === hoveredId);
+        if (hoverIdx > 0) {
+          const [hoveredItem] = orderedPosters.splice(hoverIdx, 1);
+          orderedPosters.unshift(hoveredItem);
+        } else if (hoverIdx === -1) {
+          const hoveredPt = screenPoints.find(pt => pt.node.id === hoveredId);
+          if (hoveredPt) {
+            const dotW = Math.max(posterW, 40);
+            const dotH = Math.round(dotW * 1.5);
+            orderedPosters.unshift({...hoveredPt, w: dotW, h: dotH, isDotHover: true});
+          }
+        }
+      }
+
       ctx.save();
       const captionsToDraw = [];
-      for (let i = posterItems.length - 1; i >= 0; i--) {
-        const item = posterItems[i];
-        const {node, sx, sy, w, h} = item;
+      for (let i = orderedPosters.length - 1; i >= 0; i--) {
+        const item = orderedPosters[i];
+        const {node, sx, sy, w, h, isDotHover} = item;
         const isSel = node.id === selectedId;
+        const isHovered = node.id === hoveredId;
         const isGeo = geodesicSet.has(node.id);
-        const x = Math.round(sx - w / 2);
-        const y = Math.round(sy - h / 2);
+        const hAmt = hoverAnim.get(node.id) || 0;
+        const scale = isDotHover
+          ? 0.72 + 0.40 * hAmt
+          : 1 + (isSel ? 0.04 : 0) + 0.12 * hAmt;
+        const pw = Math.round(w * scale);
+        const ph = Math.round(h * scale);
+        const liftY = Math.round(2 * hAmt);
+        let x = Math.round(sx - pw / 2);
+        let y = Math.round(sy - ph / 2) - liftY;
+        if (isDotHover) {
+          x = Math.max(4, Math.min(width - pw - 4, x));
+          y = Math.max(4, Math.min(height - ph - 28, y));
+        }
 
+        ctx.save();
+        if (isDotHover) {
+          ctx.globalAlpha = Math.min(1, 0.25 + 0.75 * hAmt);
+        }
+
+        // Subtle resting drop shadow, deeper when hovered or selected
+        ctx.save();
+        ctx.shadowColor = isHovered || isSel ? palette.posterHoverShadow : palette.posterShadow;
+        ctx.shadowBlur = isSel ? 16 : 9 + 10 * hAmt;
+        ctx.shadowOffsetX = 0;
+        ctx.shadowOffsetY = isSel ? 5 : 3 + 4 * hAmt;
         ctx.fillStyle = palette.posterBg;
-        ctx.fillRect(x, y, w, h);
+        ctx.fillRect(x, y, pw, ph);
+        ctx.restore();
 
         const url = safePosterUrl(node.poster);
         const imgEntry = getPosterImage(url);
         if (imgEntry && imgEntry.loaded && !imgEntry.failed) {
-          ctx.drawImage(imgEntry.img, x, y, w, h);
+          ctx.drawImage(imgEntry.img, x, y, pw, ph);
+        } else if (isDotHover) {
+          ctx.fillStyle = palette.axisText;
+          ctx.font = '700 10px "Courier New", monospace';
+          ctx.textAlign = 'center';
+          ctx.fillText((node.title || '?').slice(0, 2).toUpperCase(), x + pw / 2, y + ph / 2 + 4);
         }
 
-        ctx.strokeStyle = isSel
+        // Crisp 1px dark inner border inside the poster artwork
+        ctx.strokeStyle = palette.posterInnerBorder;
+        ctx.lineWidth = 1;
+        ctx.strokeRect(x + 0.5, y + 0.5, pw - 1, ph - 1);
+
+        // Outer state frame
+        ctx.strokeStyle = isSel || isHovered
           ? palette.posterSelectedBorder
           : isGeo
             ? palette.geodesicLine
             : node.is_watched
               ? palette.posterWatchedBorder
               : palette.posterBorder;
-        ctx.lineWidth = isSel ? 2.5 : isGeo ? 2.0 : 1.25;
-        ctx.strokeRect(x, y, w, h);
+        ctx.lineWidth = isSel ? 2.25 : (isHovered || isGeo) ? 1.75 : 1;
+        ctx.strokeRect(x - 0.5, y - 0.5, pw + 1, ph + 1);
 
         if (node.is_watched) {
           ctx.fillStyle = palette.watchedFill;
-          ctx.fillRect(x, y, 13, 12);
+          ctx.fillRect(x + 1, y + 1, 13, 12);
           ctx.fillStyle = '#ffffff';
           ctx.font = '700 8px "Courier New", monospace';
           ctx.textAlign = 'center';
-          ctx.fillText(node.rating ? String(Math.round(node.rating)) : '✓', x + 6.5, y + 9);
+          ctx.fillText(node.rating ? String(Math.round(node.rating)) : '✓', x + 7.5, y + 10);
         }
+        ctx.restore();
 
-        if (isSel || node.id === hoveredId) {
-          captionsToDraw.push({node, sx, y, h});
+        if (isSel || isHovered) {
+          const capX = isDotHover ? Math.round(x + pw / 2) : sx;
+          captionsToDraw.push({node, sx: capX, y, h: ph});
         }
       }
 
@@ -743,8 +818,8 @@
         const text = node.title.length > 28 ? node.title.slice(0, 26) + '…' : node.title;
         ctx.font = '600 11px Inter, system-ui, sans-serif';
         const tw = Math.ceil(ctx.measureText(text).width) + 12;
-        const bx = Math.round(sx - tw / 2);
-        const by = y + h + 5;
+        const bx = Math.max(4, Math.min(width - tw - 4, Math.round(sx - tw / 2)));
+        const by = Math.min(height - 23, y + h + 5);
         ctx.fillStyle = palette.labelBg;
         ctx.strokeStyle = palette.labelBorder;
         ctx.lineWidth = 1;
@@ -752,7 +827,7 @@
         ctx.strokeRect(bx, by, tw, 19);
         ctx.fillStyle = palette.labelText;
         ctx.textAlign = 'center';
-        ctx.fillText(text, sx, by + 13);
+        ctx.fillText(text, bx + tw / 2, by + 13);
       }
       ctx.restore();
     }
@@ -794,6 +869,15 @@
       for (const pos of animPos.values()) {
         pos.x += (pos.tx - pos.x) * ease;
         pos.y += (pos.ty - pos.y) * ease;
+      }
+
+      const hoverEase = reducedMotion.matches ? 1 : 1 - Math.exp(-16 * dt);
+      if (hoveredId && !hoverAnim.has(hoveredId)) hoverAnim.set(hoveredId, 0);
+      for (const [id, val] of hoverAnim.entries()) {
+        const target = id === hoveredId ? 1 : 0;
+        const next = val + (target - val) * hoverEase;
+        if (target === 0 && next < 0.004) hoverAnim.delete(id);
+        else hoverAnim.set(id, next);
       }
 
       if (contourDirty) recomputeContours();
@@ -856,6 +940,12 @@
       if (event.pointerType === 'mouse') {
         pointerScreen = [sx, sy];
         const hit = pickNodeAt(sx, sy);
+        if (hit && hit !== hoveredId) {
+          const hitNode = visibleNodes.find(n => n.id === hit);
+          if (hitNode && !safePosterUrl(hitNode.poster)) {
+            callbacks.onHoverNode?.(hitNode);
+          }
+        }
         hoveredId = hit;
         canvas.style.cursor = hit ? 'pointer' : (lensEnabled && !selectedId ? 'crosshair' : 'grab');
         updateMagneticLens();

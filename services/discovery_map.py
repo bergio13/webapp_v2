@@ -33,6 +33,354 @@ def _resolve_poster(item, logged=None):
     return ""
 
 
+_INVALID_NAMES = {"", "unknown", "n/a", "none"}
+
+_GENERIC_STUDIOS = {
+    "warner bros. pictures",
+    "universal pictures",
+    "columbia pictures",
+    "paramount pictures",
+    "20th century fox",
+    "twentieth century fox",
+    "metro-goldwyn-mayer",
+    "new line cinema",
+    "netflix",
+    "rai cinema",
+    "arte france cinéma",
+    "france 2 cinéma",
+    "tsg entertainment",
+    "film4 productions",
+    "toho",
+    "nippon television network corporation",
+    "vision distribution",
+    "tokuma shoten",
+    "studiocanal",
+    "canal+",
+    "bbc film",
+    "focus features",
+    "working title",
+    "working title films",
+    "regency enterprises",
+    "sony pictures",
+    "walt disney pictures",
+    "amazon studios",
+    "apple studios",
+    "lionsgate",
+    "miramax",
+    "filmnation entertainment",
+}
+
+_CRAFT_KEYWORDS = {
+    "stop motion",
+    "claymation",
+    "cutout animation",
+    "rotoscope",
+    "hand drawn animation",
+    "adult animation",
+    "found footage",
+    "mockumentary",
+    "anthology",
+    "anthology film",
+    "silent film",
+    "black and white",
+    "film noir",
+    "neo-noir",
+    "cyberpunk",
+    "steampunk",
+    "time loop",
+    "surrealism",
+    "magical realism",
+    "spaghetti western",
+    "giallo",
+    "folk horror",
+    "body horror",
+    "cosmic horror",
+    "whodunit",
+    "heist",
+    "nonlinear timeline",
+    "non-linear timeline",
+    "one shot",
+    "single take",
+    "french new wave",
+    "italian neorealism",
+    "german expressionism",
+    "dogme 95",
+    "slow cinema",
+    "jukebox musical",
+    "rock opera",
+    "kaiju",
+    "mecha",
+    "wuxia",
+    "samurai",
+}
+
+
+def _split_tokens(raw):
+    out = []
+    seen = set()
+    for part in str(raw or "").split(","):
+        cleaned = part.strip()
+        key = cleaned.casefold()
+        if cleaned and key not in _INVALID_NAMES and key not in seen:
+            seen.add(key)
+            out.append((key, cleaned))
+    return out
+
+
+def _build_observatory_links(nodes, graph_items, vectors, index, fallback_graph):
+    """Build typed, non-redundant Observatory links: taste causality + creative lineage.
+
+    1. ``taste``: connects each unwatched film to the watched anchors driving its score.
+    2. ``director`` / ``lineage``: connects films sharing director, signature studio
+       (e.g. LAIKA, Studio Ghibli, A24), key crew (composer, writer, cinematographer),
+       or rare craft keywords (e.g. ``stop motion``).
+    3. ``embedding`` / ``genre``: fallback only for nodes with no taste/lineage links.
+    """
+    n = len(nodes)
+    if n < 2:
+        return []
+
+    id_to_pos = {node["id"]: idx for idx, node in enumerate(nodes)}
+    catalog_items = index.items if (index is not None and index.items) else graph_items
+    catalog_n = len(catalog_items)
+
+    studio_df = Counter()
+    keyword_df = Counter()
+    for item in catalog_items:
+        for key, _ in _split_tokens(item.get("studios")):
+            studio_df[key] += 1
+        for key, _ in _split_tokens(item.get("keywords")):
+            keyword_df[key] += 1
+
+    max_studio_df = max(16, int(0.02 * catalog_n)) if catalog_n >= 100 else 16
+
+    def _cosine(a, b):
+        va, vb = vectors[a], vectors[b]
+        if va is None or vb is None:
+            return None
+        return max(0.0, float(np.dot(va, vb)))
+
+    edge_map = {}  # (a, b) -> dict(kind, weight, reason, priority)
+
+    # 1. Personal taste causality links (bounded on BOTH unwatched and watched sides)
+    max_taste_per_rec = 2
+    max_taste_per_watched = 4
+    taste_candidates = []
+    for pos, node in enumerate(nodes):
+        if node.get("is_watched"):
+            continue
+        anchors = node.get("nearest_anchors") or ()
+        rec_score = float(node.get("model_score") or 0.0)
+        for rank_idx, anchor in enumerate(anchors):
+            a_pos = id_to_pos.get(anchor.get("id"))
+            if a_pos is None or a_pos == pos:
+                continue
+            sim = float(anchor.get("similarity") or 0.0)
+            if sim <= 0.0:
+                continue
+            # Require a stronger floor for secondary anchors so weak tail matches don't add noise
+            if rank_idx > 0 and sim < 0.55:
+                continue
+            taste_candidates.append(
+                (sim, rec_score, rank_idx == 0, pos, a_pos, nodes[pos]["id"], nodes[a_pos]["id"])
+            )
+
+    taste_candidates.sort(key=lambda item: (-item[0], -item[1], not item[2], item[5], item[6]))
+    rec_taste_count = Counter()
+    watched_taste_count = Counter()
+    for sim, _, _, rec_pos, watched_pos, _, _ in taste_candidates:
+        if rec_taste_count[rec_pos] >= max_taste_per_rec:
+            continue
+        if watched_taste_count[watched_pos] >= max_taste_per_watched:
+            continue
+        pair = (rec_pos, watched_pos) if rec_pos < watched_pos else (watched_pos, rec_pos)
+        if pair in edge_map:
+            continue
+        weight = min(1.0, max(0.25, sim))
+        edge_map[pair] = {
+            "kind": "taste",
+            "weight": weight,
+            "reason": f"Taste anchor · {int(round(sim * 100))}% match",
+            "priority": 3,
+        }
+        rec_taste_count[rec_pos] += 1
+        watched_taste_count[watched_pos] += 1
+
+    # 2. Creative lineage links (director, signature studio, key crew, rare craft motifs)
+    director_buckets = {}
+    studio_buckets = {}
+    crew_buckets = {}  # (role, key) -> (label, [pos, ...])
+    keyword_buckets = {}
+
+    for pos, item in enumerate(graph_items):
+        for key, label in _split_tokens(item.get("director")):
+            director_buckets.setdefault(key, (label, []))[1].append(pos)
+        for key, label in _split_tokens(item.get("studios")):
+            df = studio_df.get(key, 0)
+            if key not in _GENERIC_STUDIOS and 2 <= df <= max_studio_df:
+                studio_buckets.setdefault(key, (label, []))[1].append(pos)
+        for field, role in (
+            ("composer", "composer"),
+            ("screenwriter", "writer"),
+            ("cinematographer", "cinematographer"),
+        ):
+            for key, label in _split_tokens(item.get(field)):
+                crew_buckets.setdefault((role, key), (role, label, []))[2].append(pos)
+        for key, label in _split_tokens(item.get("keywords")):
+            if key in _CRAFT_KEYWORDS:
+                keyword_buckets.setdefault(key, (label, []))[1].append(pos)
+
+    pair_signals = {}  # (a, b) -> list of (score, kind, short_tag, full_label)
+
+    def _add_signal(a, b, score, kind, short_tag, full_label):
+        pair = (a, b) if a < b else (b, a)
+        pair_signals.setdefault(pair, []).append((score, kind, short_tag, full_label))
+
+    for _, (label, members) in director_buckets.items():
+        if len(members) < 2:
+            continue
+        for i in range(len(members)):
+            for j in range(i + 1, len(members)):
+                _add_signal(members[i], members[j], 1.0, "director", label, f"Shared director · {label}")
+
+    for key, (label, members) in studio_buckets.items():
+        if len(members) < 2:
+            continue
+        idf = math.log((catalog_n + 1) / (studio_df[key] + 1)) / max(math.log(catalog_n + 1), 1.0)
+        for i in range(len(members)):
+            for j in range(i + 1, len(members)):
+                cos = _cosine(members[i], members[j])
+                if cos is not None and cos < 0.40:
+                    continue
+                _add_signal(
+                    members[i],
+                    members[j],
+                    0.80 + 0.20 * idf,
+                    "lineage",
+                    label,
+                    f"Same studio · {label}",
+                )
+
+    for (_, person_key), (role, label, members) in crew_buckets.items():
+        if len(members) < 2:
+            continue
+        for i in range(len(members)):
+            for j in range(i + 1, len(members)):
+                a, b = members[i], members[j]
+                # Skip if already matched as same director with same person name
+                dir_a = {k for k, _ in _split_tokens(graph_items[a].get("director"))}
+                dir_b = {k for k, _ in _split_tokens(graph_items[b].get("director"))}
+                if person_key in dir_a and person_key in dir_b:
+                    continue
+                cos = _cosine(a, b)
+                if cos is not None and cos < 0.42:
+                    continue
+                _add_signal(a, b, 0.72, "lineage", f"{role}: {label}", f"Same {role} · {label}")
+
+    for key, (label, members) in keyword_buckets.items():
+        if len(members) < 2:
+            continue
+        df = max(keyword_df.get(key, len(members)), 1)
+        idf = math.log((catalog_n + 1) / (df + 1)) / max(math.log(catalog_n + 1), 1.0)
+        for i in range(len(members)):
+            for j in range(i + 1, len(members)):
+                cos = _cosine(members[i], members[j])
+                if cos is not None and cos < 0.55:
+                    continue
+                _add_signal(
+                    members[i],
+                    members[j],
+                    0.62 + 0.22 * idf,
+                    "lineage",
+                    label,
+                    f"Shared craft · {label}",
+                )
+
+    # Keep top 3 strongest lineage connections per node to avoid hub hairballs
+    per_node_candidates = [[] for _ in range(n)]
+    pair_lineage_meta = {}
+    for pair, signals in pair_signals.items():
+        a, b = pair
+        signals.sort(key=lambda s: (-s[0], s[3]))
+        cos = _cosine(a, b)
+        cos_val = cos if cos is not None else 0.5
+        primary_score, primary_kind, _, primary_label = signals[0]
+        multi_bonus = 0.16 * min(len(signals) - 1, 2)
+        total_score = primary_score + multi_bonus + 0.35 * cos_val
+        if len(signals) >= 2:
+            second_tag = signals[1][2]
+            reason = f"{primary_label} · {second_tag}"
+        else:
+            reason = primary_label
+        weight = min(1.0, max(0.35, 0.55 + 0.35 * cos_val + 0.1 * (primary_kind == "director")))
+        pair_lineage_meta[pair] = (total_score, primary_kind, weight, reason)
+        per_node_candidates[a].append((total_score, nodes[b]["id"], pair))
+        per_node_candidates[b].append((total_score, nodes[a]["id"], pair))
+
+    selected_lineage_pairs = set()
+    for candidates in per_node_candidates:
+        candidates.sort(key=lambda entry: (-entry[0], entry[1]))
+        for _, _, pair in candidates[:3]:
+            selected_lineage_pairs.add(pair)
+
+    for pair in sorted(selected_lineage_pairs):
+        _, kind, weight, reason = pair_lineage_meta[pair]
+        existing = edge_map.get(pair)
+        if existing is None:
+            edge_map[pair] = {
+                "kind": kind,
+                "weight": weight,
+                "reason": reason,
+                "priority": 2 if kind == "director" else 1,
+            }
+        elif existing["kind"] == "taste":
+            # Enrich causal taste anchor when it ALSO shares direct creative lineage
+            existing["reason"] = f"{existing['reason']} · {reason}"
+            existing["weight"] = min(1.0, max(existing["weight"], weight))
+
+    # 3. Fallback for nodes that have no taste or lineage links (e.g. cold-start / metadata-only)
+    connected = set()
+    for a, b in edge_map:
+        connected.add(a)
+        connected.add(b)
+
+    for pos in range(n):
+        if pos in connected:
+            continue
+        added = 0
+        for target, weight in fallback_graph[pos]:
+            pair = (pos, target) if pos < target else (target, pos)
+            if pair not in edge_map:
+                kind, reason = _link_metadata(
+                    nodes[pair[0]], nodes[pair[1]], vectors[pair[0]], vectors[pair[1]]
+                )
+                edge_map[pair] = {
+                    "kind": kind,
+                    "weight": min(1.0, max(0.05, float(weight))),
+                    "reason": reason,
+                    "priority": 0,
+                }
+            added += 1
+            if added >= 2:
+                break
+
+    links = []
+    for (a, b), meta in sorted(
+        edge_map.items(),
+        key=lambda item: (nodes[item[0][0]]["id"], nodes[item[0][1]]["id"]),
+    ):
+        links.append(
+            {
+                "source": nodes[a]["id"],
+                "target": nodes[b]["id"],
+                "weight": round(float(meta["weight"]), 5),
+                "kind": meta["kind"],
+                "reason": meta["reason"],
+            }
+        )
+    return links
+
+
 def _link_metadata(node_a, node_b, vec_a, vec_b):
     """Describe why two films are linked without exposing raw vectors."""
     dir_a = str(node_a.get("director") or "").strip()
@@ -382,11 +730,6 @@ def build_map(snapshot, history, recommendations, watchlist=()):
         else None
         for node in nodes
     ]
-    edges = {}
-    for source, neighbors in enumerate(graph):
-        for target, weight in neighbors:
-            pair = tuple(sorted((source, target)))
-            edges[pair] = max(edges.get(pair, 0), weight)
     clusters = _cluster_titles(nodes, graph_items, dimensions, index=index)
     projected, proj_meta = project_embeddings(nodes, graph_items, dimensions, index=index)
     explanations, model_meta = explain_map_nodes(
@@ -469,18 +812,7 @@ def build_map(snapshot, history, recommendations, watchlist=()):
             )
     watchlist_nodes.sort(key=lambda n: (-float(n.get("model_score") or 0.0), str(n.get("title") or "")))
 
-    links = []
-    for (a, b), weight in sorted(edges.items()):
-        kind, reason = _link_metadata(nodes[a], nodes[b], vectors[a], vectors[b])
-        links.append(
-            {
-                "source": nodes[a]["id"],
-                "target": nodes[b]["id"],
-                "weight": round(weight, 5),
-                "kind": kind,
-                "reason": reason,
-            }
-        )
+    links = _build_observatory_links(nodes, graph_items, vectors, index, graph)
     return {
         "nodes": nodes,
         "watchlist_nodes": watchlist_nodes,

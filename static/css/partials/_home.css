@@ -174,7 +174,7 @@ body.home_page .movie-log-empty h3 { text-align: center; color: var(--vapor-ink)
 body.home_page .movie-log-empty a { display: inline-block; padding: 10px; color: var(--vapor-accent) !important; font: 0.75rem var(--font-mono); }
 
 /* Overlays retain their dark content colors even on the light dashboard. */
-body.home_page :is(.movie-drawer-panel, .whats-new-modal, .pwa-install-hud) {
+body.home_page :is(.whats-new-modal, .pwa-install-hud) {
   --text-primary: #edf5f8;
   --text-secondary: #d0dde5;
   --text-muted: #a9bbc4;

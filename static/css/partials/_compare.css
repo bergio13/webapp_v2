@@ -95,7 +95,7 @@ body.compare_page::before {
 }
 
 /* Overlays keep dark ink/surface styling even on the light compare page. */
-body.compare_page :is(.movie-drawer-panel, .whats-new-modal, .pwa-install-hud) {
+body.compare_page :is(.whats-new-modal, .pwa-install-hud) {
   --text-primary: #edf5f8;
   --text-secondary: #d0dde5;
   --text-muted: #a9bbc4;
