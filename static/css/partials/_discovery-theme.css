@@ -1,100 +1,137 @@
 /* ==========================================================================
    _discovery-theme.css — Kineto Latent Taste Observatory Dual Themes
-   Light: Archival Paper / Distill.pub Research Instrument
-   Dark:  Obsidian Observatory
+   Imports Kineto's shared dual light/dark editorial tokens (_vapor_theme.css)
+   to align Discover visually with Home, Profile, and Compare.
    ========================================================================== */
+@import "_vapor_theme.css?v=1";
 
-body.discover-map-page {
+body.app-shell.discover-map-page {
   --font-display: "Inter", system-ui, -apple-system, sans-serif;
   --font-mono: "Courier New", ui-monospace, SFMono-Regular, monospace;
   --font-terminal: "VT323", "Courier New", monospace;
 
-  /* Archival Paper Light */
-  --obs-page: #f5f3ee;
-  --obs-surface: #ffffff;
-  --obs-canvas: #fbfaf7;
-  --obs-raised: #eeebe4;
-  --obs-hover: #f0f4fb;
-  --obs-ink: #15171c;
-  --obs-text: #2e3440;
-  --obs-muted: #596270;
-  --obs-accent: #1d4ed8;
-  --obs-accent-soft: rgba(29, 78, 216, 0.10);
-  --obs-warm: #c2410c;
-  --obs-warm-soft: rgba(194, 65, 12, 0.10);
-  --obs-neg: #be123c;
-  --obs-neg-soft: rgba(190, 18, 60, 0.10);
-  --obs-border: #dcd7cc;
-  --obs-border-strong: #b9b2a4;
-  --obs-on-solid: #ffffff;
-  --obs-shadow: 0 8px 24px rgba(21, 23, 28, 0.06);
+  /* App-shell parity with Home & Profile */
+  --text-primary: var(--vapor-ink);
+  --text-secondary: var(--vapor-text);
+  --text-muted: var(--vapor-muted);
+  --theme-accent: var(--vapor-accent);
+  --app-panel-title: var(--vapor-ink);
 
-  --site-header-bg: #faf9f5;
-  --site-nav-ink: var(--obs-ink);
-  --site-nav-accent: var(--obs-accent);
+  /* Editorial Lavender-Paper Light */
+  --obs-page: var(--vapor-page);
+  --obs-surface: var(--vapor-surface);
+  --obs-canvas: #f8f5fc;
+  --obs-raised: #f2edf7;
+  --obs-hover: #e8dff2;
+  --obs-control-bg: rgba(253, 252, 254, 0.84);
+  --obs-control-hover: #fdfcfe;
+  --obs-ink: var(--vapor-ink);
+  --obs-text: var(--vapor-text);
+  --obs-muted: var(--vapor-muted);
+  --obs-accent: var(--vapor-accent);
+  --obs-accent-soft: rgba(101, 67, 164, 0.10);
+  --obs-warm: #8a4b18;
+  --obs-warm-soft: #fff0dd;
+  --obs-neg: var(--vapor-danger);
+  --obs-neg-soft: var(--vapor-danger-hover);
+  --obs-border: rgba(73, 64, 79, 0.12);
+  --obs-border-strong: rgba(73, 64, 79, 0.24);
+  --obs-action: var(--home-action);
+  --obs-on-solid: var(--home-action-ink);
+  --obs-shadow: 3px 3px 0 var(--vapor-tint);
 
-  /* Shared token parity */
-  --vapor-page: var(--obs-page);
-  --vapor-surface: var(--obs-surface);
-  --vapor-masthead: var(--site-header-bg);
-  --vapor-raised: var(--obs-raised);
-  --vapor-tint: var(--obs-raised);
-  --vapor-hover: var(--obs-hover);
-  --vapor-ink: var(--obs-ink);
-  --vapor-text: var(--obs-text);
-  --vapor-muted: var(--obs-muted);
-  --vapor-accent: var(--obs-accent);
-  --vapor-edge: var(--obs-border);
-  --vapor-outline: var(--obs-border-strong);
-  --vapor-on-solid: var(--obs-on-solid);
+  /* Sentiment palette matching Home, Profile, and Compare (light) */
+  --sentiment-1: #9f345d;
+  --sentiment-1-bg: #fce7ef;
+  --sentiment-1-border: #e7b5c7;
+  --sentiment-2: #8a4b18;
+  --sentiment-2-bg: #fff0dd;
+  --sentiment-2-border: #e9c79e;
+  --sentiment-3: #465e6a;
+  --sentiment-3-bg: #e9eff2;
+  --sentiment-3-border: #c1d0d7;
+  --sentiment-4: #196b60;
+  --sentiment-4-bg: #e0f3ec;
+  --sentiment-4-border: #a8d6c8;
+  --sentiment-5: #21566d;
+  --sentiment-5-bg: #dceef5;
+  --sentiment-5-border: #a5cad7;
+
+  --site-header-bg: var(--vapor-masthead);
+  --site-nav-ink: var(--vapor-ink);
+  --site-nav-accent: var(--vapor-accent);
+
+  color: var(--vapor-ink);
+  background: var(--vapor-page);
   color-scheme: light;
 }
 
-html[data-theme="dark"] body.discover-map-page {
-  /* Obsidian Observatory Dark */
-  --obs-page: #0c0f14;
-  --obs-surface: #131821;
-  --obs-canvas: #0c0f14;
-  --obs-raised: #1a212e;
-  --obs-hover: #1d293b;
-  --obs-ink: #eef2f7;
-  --obs-text: #cbd5e1;
-  --obs-muted: #8b99ad;
-  --obs-accent: #58b4ff;
-  --obs-accent-soft: rgba(88, 180, 255, 0.14);
-  --obs-warm: #f28c4b;
-  --obs-warm-soft: rgba(242, 140, 75, 0.14);
-  --obs-neg: #f47292;
-  --obs-neg-soft: rgba(244, 114, 146, 0.14);
-  --obs-border: #232d3f;
-  --obs-border-strong: #394861;
-  --obs-on-solid: #0a0f16;
-  --obs-shadow: 0 14px 36px rgba(0, 0, 0, 0.42);
+:root[data-theme="dark"] body.app-shell.discover-map-page {
+  /* Ocean Slate Dark (matching Home & Profile) */
+  --obs-page: var(--vapor-page);
+  --obs-surface: var(--vapor-surface);
+  --obs-canvas: #101924;
+  --obs-raised: #223244;
+  --obs-hover: #2c4156;
+  --obs-control-bg: rgba(14, 22, 32, 0.56);
+  --obs-control-hover: rgba(34, 52, 70, 0.85);
+  --obs-ink: var(--vapor-ink);
+  --obs-text: var(--vapor-text);
+  --obs-muted: var(--vapor-muted);
+  --obs-accent: var(--vapor-accent);
+  --obs-accent-soft: rgba(144, 198, 211, 0.14);
+  --obs-warm: #d4a26a;
+  --obs-warm-soft: rgba(212, 162, 106, 0.16);
+  --obs-neg: var(--vapor-danger);
+  --obs-neg-soft: var(--vapor-danger-hover);
+  --obs-border: rgba(144, 198, 211, 0.13);
+  --obs-border-strong: rgba(144, 198, 211, 0.26);
+  --obs-action: var(--home-action);
+  --obs-on-solid: var(--home-action-ink);
+  --obs-shadow: 4px 4px 0 var(--vapor-window-shadow);
 
-  --site-header-bg: #10141c;
-  --site-nav-ink: var(--obs-ink);
-  --site-nav-accent: var(--obs-accent);
+  /* Sentiment palette matching Profile & Compare (dark) */
+  --sentiment-1: #efb4b5;
+  --sentiment-1-bg: rgba(239, 180, 181, 0.16);
+  --sentiment-1-border: rgba(239, 180, 181, 0.35);
+  --sentiment-2: #d4a26a;
+  --sentiment-2-bg: rgba(212, 162, 106, 0.16);
+  --sentiment-2-border: rgba(212, 162, 106, 0.35);
+  --sentiment-3: #9eb0ba;
+  --sentiment-3-bg: rgba(158, 176, 186, 0.16);
+  --sentiment-3-border: rgba(158, 176, 186, 0.32);
+  --sentiment-4: #7dbfa3;
+  --sentiment-4-bg: rgba(125, 191, 163, 0.16);
+  --sentiment-4-border: rgba(125, 191, 163, 0.35);
+  --sentiment-5: #7eb5c4;
+  --sentiment-5-bg: rgba(126, 181, 196, 0.16);
+  --sentiment-5-border: rgba(126, 181, 196, 0.35);
 
-  --vapor-page: var(--obs-page);
-  --vapor-surface: var(--obs-surface);
-  --vapor-masthead: var(--site-header-bg);
-  --vapor-raised: var(--obs-raised);
-  --vapor-tint: var(--obs-raised);
-  --vapor-hover: var(--obs-hover);
-  --vapor-ink: var(--obs-ink);
-  --vapor-text: var(--obs-text);
-  --vapor-muted: var(--obs-muted);
-  --vapor-accent: var(--obs-accent);
-  --vapor-edge: var(--obs-border);
-  --vapor-outline: var(--obs-border-strong);
-  --vapor-on-solid: var(--obs-on-solid);
+  --site-header-bg: var(--vapor-masthead);
+  --site-nav-ink: var(--vapor-ink);
+  --site-nav-accent: var(--vapor-accent);
+
   color-scheme: dark;
+}
+
+.discover-map-page .site-header {
+  --site-header-bg: var(--vapor-masthead);
+  --site-nav-accent: var(--vapor-accent);
 }
 
 .discover-map-page .site-header > .site-nav-bar {
   background: var(--site-header-bg);
   color: var(--site-nav-ink);
   border-bottom-color: var(--obs-border);
+}
+
+/* Overlays keep dark ink/surface styling even on the light page (matches Home & Profile). */
+body.discover-map-page :is(.whats-new-modal, .pwa-install-hud) {
+  --text-primary: #edf5f8;
+  --text-secondary: #d0dde5;
+  --text-muted: #a9bbc4;
+  --theme-accent: #7eb5c4;
+  color: #edf5f8;
 }
 
 .discover-map-page .discover-main :focus-visible {

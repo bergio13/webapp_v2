@@ -33,7 +33,6 @@
   if (!root) return;
 
   const canvas = get('map');
-  const regionBar = get('region-bar');
   const recView = get('recommendations-view');
   const scopesGroup = get('scopes');
   const results = get('results');
@@ -54,9 +53,7 @@
   const geodesicStrip = get('geodesic-strip');
 
   const stacked = window.matchMedia('(max-width: 820px)');
-  const syncFilters = () => { if (filters) filters.open = !stacked.matches; };
-  syncFilters();
-  stacked.addEventListener('change', syncFilters);
+  if (filters) filters.open = false;
 
   let data = {nodes: [], links: [], clusters: [], projection: {}, coverage: {}};
   let visible = [];
@@ -249,6 +246,13 @@
     ) || null;
   }
 
+  function linkKindPriority(kind) {
+    if (kind === 'taste') return 3;
+    if (kind === 'director') return 2;
+    if (kind === 'lineage') return 1;
+    return 0;
+  }
+
   function neighbors(id) {
     const ids = new Set(visible.map(n => n.id));
     const linkMap = new Map();
@@ -256,12 +260,20 @@
       const other = link.source === id ? link.target : link.target === id ? link.source : null;
       if (other && ids.has(other)) linkMap.set(other, link);
     }
-    return visible
+    const all = visible
       .filter(node => linkMap.has(node.id))
-      .sort((a, b) => (linkMap.get(b.id).weight || 0) - (linkMap.get(a.id).weight || 0) ||
-        a.id.localeCompare(b.id))
-      .slice(0, 6)
-      .map(node => ({node, link: linkMap.get(node.id)}));
+      .map(node => ({node, link: linkMap.get(node.id)}))
+      .sort((a, b) =>
+        linkKindPriority(b.link.kind) - linkKindPriority(a.link.kind) ||
+        (b.link.weight || 0) - (a.link.weight || 0) ||
+        a.node.id.localeCompare(b.node.id)
+      );
+    const taste = all.filter(item => item.link.kind === 'taste').slice(0, 4);
+    const lineage = all.filter(item => item.link.kind === 'director' || item.link.kind === 'lineage').slice(0, 4);
+    const fallback = all.filter(item => !['taste', 'director', 'lineage'].includes(item.link.kind));
+    const primary = [...taste, ...lineage];
+    if (primary.length >= 6 || !fallback.length) return primary;
+    return [...primary, ...fallback.slice(0, Math.max(0, 6 - primary.length))];
   }
 
   function topPicks() {
@@ -724,25 +736,6 @@
     return details;
   }
 
-  function renderRegionsBar() {
-    if (!regionBar) return;
-    regionBar.replaceChildren();
-    if (projectionMode !== 'manifold') return;
-    for (const cluster of (data.clusters || [])) {
-      const count = visible.filter(n => (n.cluster_id || 'cluster-0') === cluster.id).length;
-      if (!count) continue;
-      const pill = button('discover-region-pill', '', () => {
-        selected = null;
-        lensNodes = null;
-        obs?.flyToCluster(cluster.id);
-        syncObservatory();
-        renderSelection();
-      });
-      pill.append(element('span', '', cluster.label), element('small', '', String(count)));
-      regionBar.append(pill);
-    }
-  }
-
   function renderSelection() {
     selection.replaceChildren();
     const node = visible.find(item => item.id === selected);
@@ -893,11 +886,29 @@
     }
 
     const list = element('div', 'discover-neighbors');
-    list.append(element('h3', '', 'Nearest in latent space (' + related.length + ')'));
+    const tasteLinks = related.filter(r => r.link?.kind === 'taste');
+    const lineageLinks = related.filter(r => r.link?.kind === 'director' || r.link?.kind === 'lineage');
+    const otherLinks = related.filter(r => !['taste', 'director', 'lineage'].includes(r.link?.kind));
+
+    const appendGroup = (label, items, modClass) => {
+      if (!items.length) return;
+      const heading = element('h3', 'discover-link-heading' + (modClass ? ' ' + modClass : ''));
+      if (modClass) heading.append(element('b', 'discover-link-swatch'));
+      heading.append(document.createTextNode(label + ' (' + items.length + ')'));
+      list.append(heading);
+      for (const {node: other, link} of items) list.append(neighborButton(other, {link}));
+    };
+
     if (!related.length) {
-      list.append(element('p', 'discover-meta', 'No neighbors in this filter view. Clear filters to restore links.'));
+      list.append(
+        element('h3', '', 'Connections (0)'),
+        element('p', 'discover-meta', 'No links in this filter view. Clear filters to restore connections.')
+      );
+    } else {
+      appendGroup(node.is_watched ? 'Discoveries unlocked' : 'Taste anchors', tasteLinks, 'is-taste');
+      appendGroup('Creative lineage', lineageLinks, 'is-lineage');
+      appendGroup('Close on manifold', otherLinks, '');
     }
-    for (const {node: other, link} of related) list.append(neighborButton(other, {link}));
     list.append(button('discover-text-button', '← Back to overview', () => select(null)));
     selection.append(list);
   }
@@ -1117,7 +1128,6 @@
       el.setAttribute('aria-pressed', String(el.dataset.projection === mode))
     );
     if (semaxisBar) semaxisBar.hidden = mode !== 'semaxis';
-    renderRegionsBar();
     if (mode === 'semaxis') {
       if (semaxisCoords) obs?.setProjection('semaxis', semaxisCoords, semaxisMeta);
       else applySemAxis();
@@ -1147,7 +1157,6 @@
     } else {
       get('count').textContent = visible.length + ' ' + noun + ' · ' + watched + ' watched · ' + (visible.length - watched) + ' to discover';
     }
-    get('map-size').textContent = visible.length + ' ' + noun.toUpperCase();
 
     workspace.hidden = view !== 'map' || !visible.length || !data.links.length;
     if (recView) recView.hidden = view !== 'grid' || !recs.length;
@@ -1169,9 +1178,12 @@
       else notice('No connections in this view.', 'You can still browse ranked recommendations.', 'use-grid');
     }
 
-    const filterTotal = Number(media !== 'all') + Number(Boolean(genre.value)) + Number(view === 'map' && scope !== 'all');
+    const filterTotal = Number(Boolean(genre.value)) + Number(view === 'map' && scope !== 'all');
     filterCount.hidden = !filterTotal;
-    filterCount.textContent = filterTotal ? ' (' + filterTotal + ')' : '';
+    filterCount.textContent = filterTotal ? String(filterTotal) : '';
+    if (filters?.classList) filters.classList.toggle('has-active', filterTotal > 0);
+    const filterFooter = get('filter-footer');
+    if (filterFooter) filterFooter.hidden = !filterTotal;
 
     root.dataset.view = view;
     root.dataset.projection = projectionMode;
@@ -1187,7 +1199,6 @@
     if (morePicks.hidden) morePicks.open = false;
     get('extra-picks').replaceChildren(...picks.slice(1).map(node => neighborButton(node, {isPick: true})));
 
-    renderRegionsBar();
     renderSelection();
     if (view === 'grid') {
       renderGrid();
@@ -1271,6 +1282,9 @@
     obs = Observatory.create(canvas, {
       onSelect: id => select(id),
       onBridge: (srcId, dstId) => runGeodesic(srcId, dstId),
+      onHoverNode: node => {
+        if (node && !node.poster) hydrateMissingPoster(node, () => syncObservatory());
+      },
       onLens: nodes => {
         if (selected) return;
         lensNodes = nodes;
@@ -1347,6 +1361,29 @@
     update();
     obs?.fitOverview();
   });
+
+  get('filters-reset')?.addEventListener('click', () => {
+    genre.value = '';
+    scope = 'all';
+    document.querySelectorAll('.discover-scopes button').forEach(el =>
+      el.setAttribute('aria-pressed', String(el.dataset.scope === 'all'))
+    );
+    update();
+  });
+
+  if (typeof document.addEventListener === 'function' && filters) {
+    document.addEventListener('click', event => {
+      if (filters.open && !filters.contains(event.target)) {
+        filters.open = false;
+      }
+    });
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && filters.open) {
+        filters.open = false;
+        filters.querySelector('summary')?.focus();
+      }
+    });
+  }
 
   disliked.addEventListener('click', () => {
     showDisliked = !showDisliked;

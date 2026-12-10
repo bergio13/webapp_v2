@@ -11,6 +11,13 @@
   const drawerCache = new Map();
   let currentActiveMedia = null;
   let currentCountry = "IT";
+  let lastFocusedElement = null;
+
+  function placeholderPalette() {
+    return document.documentElement.dataset.theme === "dark"
+      ? "1a2634/90c6d3"
+      : "e9e3ef/6543a4";
+  }
 
   // Try to detect country from browser locale or fallback to IT
   try {
@@ -121,7 +128,7 @@
     const director = currentActiveMedia.director || "";
 
     actionWatchlistEl.disabled = true;
-    actionWatchlistEl.textContent = "[ SAVING... ]";
+    actionWatchlistEl.textContent = "Saving…";
 
     fetch("/add_to_watchlist", {
       method: "POST",
@@ -135,14 +142,14 @@
     })
       .then(res => {
         if (res.ok) {
-          actionWatchlistEl.textContent = "[ ✓ IN WATCHLIST ]";
+          actionWatchlistEl.textContent = "✓ In watchlist";
           actionWatchlistEl.classList.add("btn-active");
         } else {
-          actionWatchlistEl.textContent = "[ + WATCHLIST ]";
+          actionWatchlistEl.textContent = "+ Watchlist";
         }
       })
       .catch(() => {
-        actionWatchlistEl.textContent = "[ + WATCHLIST ]";
+        actionWatchlistEl.textContent = "+ Watchlist";
       })
       .finally(() => {
         actionWatchlistEl.disabled = false;
@@ -237,7 +244,7 @@
       posterImgEl.src = data.poster;
       posterImgEl.style.display = "block";
     } else {
-      posterImgEl.src = "https://placehold.co/500x750/0f172a/7eb5c4?text=No+Poster";
+      posterImgEl.src = `https://placehold.co/500x750/${placeholderPalette()}?text=No+Poster`;
     }
 
     // Tagline & Overview
@@ -319,7 +326,7 @@
 
         const img = document.createElement("img");
         img.className = "drawer-cast-photo";
-        img.src = actor.profile || "https://placehold.co/185x185/0f172a/7eb5c4?text=" + encodeURIComponent(actor.name ? actor.name[0] : "?");
+        img.src = actor.profile || `https://placehold.co/185x185/${placeholderPalette()}?text=${encodeURIComponent(actor.name ? actor.name[0] : "?")}`;
         img.alt = actor.name;
         img.loading = "lazy";
         card.appendChild(img);
@@ -345,9 +352,9 @@
       const isTv = data.media_type === "tv" ? "1" : "0";
       actionLogEl.href = `/add_movie?title=${encodeURIComponent(data.title)}&year=${encodeURIComponent(data.year || "")}&director=${encodeURIComponent(data.director || "")}&tv=${isTv}`;
       if (data.user_status && data.user_status.is_watched) {
-        actionLogEl.textContent = "[ ✓ LOGGED (ADD AGAIN) ]";
+        actionLogEl.textContent = "✓ Logged · Add again";
       } else {
-        actionLogEl.textContent = "[ + ADD TO WATCHED ]";
+        actionLogEl.textContent = "+ Add to watched";
       }
     }
 
@@ -399,8 +406,8 @@
     skeletonEl.style.display = "none";
     bodyEl.style.display = "block";
     const message = document.createElement("span");
-    message.style.color = "var(--color-danger, #ff6b6b)";
-    message.textContent = "[ERROR] " + msg;
+    message.className = "drawer-error-text";
+    message.textContent = msg;
     overviewEl.replaceChildren(message);
     trailerSectionEl.style.display = "none";
     castSectionEl.style.display = "none";
@@ -417,11 +424,12 @@
     if (!panelEl) initElements();
     if (!panelEl || !backdropEl) return;
 
+    lastFocusedElement = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     currentActiveMedia = media;
 
     // Reset watchlist button state
     if (actionWatchlistEl) {
-      actionWatchlistEl.textContent = "[ + WATCHLIST ]";
+      actionWatchlistEl.textContent = "+ Watchlist";
       actionWatchlistEl.classList.remove("btn-active");
     }
 
@@ -430,6 +438,10 @@
     panelEl.classList.add("is-open");
     panelEl.setAttribute("aria-hidden", "false");
     document.body.classList.add("movie-drawer-open");
+
+    if (closeBtnEl) {
+      closeBtnEl.focus({ preventScroll: true });
+    }
 
     // Fetch and render
     fetchDetails(media, currentCountry, true);
@@ -447,6 +459,11 @@
     if (trailerFrameWrapperEl) {
       trailerFrameWrapperEl.innerHTML = "";
     }
+
+    if (lastFocusedElement && lastFocusedElement.isConnected) {
+      lastFocusedElement.focus({ preventScroll: true });
+    }
+    lastFocusedElement = null;
   };
 
   // ───────── Global Event Interceptor ─────────

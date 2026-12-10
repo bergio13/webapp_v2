@@ -4,40 +4,64 @@
 {% block head %}
 {{ super() }}
 <meta name="csrf-token" content="{{ csrf_token() }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/partials/_discovery-theme.css') }}?v=3">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/partials/_discover.css') }}?v=11">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/partials/_discovery-theme.css') }}?v=6">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/partials/_discover.css') }}?v=23">
 {% endblock %}
 {% block content %}
 <main class="discover-main" id="discover" data-view="map" data-projection="manifold">
   <h1 class="sr-only">Discover</h1>
-  <div class="discover-container">
-    <nav class="discover-tabs" aria-label="Discover mode">
-      <div class="discover-views" role="group" aria-label="Discover view">
-        <button type="button" data-view="map" aria-pressed="true" aria-controls="discover-map-workspace">
-          <i class="fa-solid fa-compass" aria-hidden="true"></i>
-          <span>Observatory</span>
-        </button>
-        <button type="button" data-view="grid" aria-pressed="false" aria-controls="discover-recommendations-view">
-          <i class="fa-solid fa-sparkles" aria-hidden="true"></i>
-          <span>Recommendations</span>
-        </button>
-      </div>
-    </nav>
-
-    <section class="discover-toolbar" aria-label="Discover controls">
-      <label class="discover-search"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><span class="sr-only">Search loaded titles or directors</span><input id="discover-search" type="search" placeholder="Find a film or director…" autocomplete="off"></label>
-      <details class="discover-filters" id="discover-filters" open>
-        <summary>Filters<span id="discover-filter-count" hidden></span></summary>
-        <div class="discover-filter-controls">
+  <header class="discover-masthead">
+    <div class="discover-container discover-masthead-inner">
+      <div class="discover-masthead-row">
+        <section class="discover-toolbar" aria-label="Discover controls">
+          <label class="discover-search"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><span class="sr-only">Search loaded titles or directors</span><input id="discover-search" type="search" placeholder="Find a film or director…" autocomplete="off"></label>
           <div class="discover-formats" role="group" aria-label="Format"><button type="button" data-media="all" aria-pressed="true">All</button><button type="button" data-media="movie" aria-pressed="false">Films</button><button type="button" data-media="tv" aria-pressed="false">Series</button></div>
-          <label class="discover-genre"><span class="sr-only">Genre</span><select id="discover-genre"><option value="">All genres</option></select><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></label>
-          <div class="discover-scopes" id="discover-scopes" role="group" aria-label="Watch status"><button type="button" data-scope="all" aria-pressed="true">Both</button><button type="button" data-scope="watched" aria-pressed="false">Watched</button><button type="button" data-scope="unwatched" aria-pressed="false">To discover</button></div>
-        </div>
-      </details>
-    </section>
+          <details class="discover-filters" id="discover-filters">
+            <summary>
+              <i class="fa-solid fa-sliders" aria-hidden="true"></i>
+              <span>Filters</span>
+              <span id="discover-filter-count" class="discover-filter-badge" hidden></span>
+              <i class="fa-solid fa-chevron-down discover-filter-chevron" aria-hidden="true"></i>
+            </summary>
+            <div class="discover-filter-controls">
+              <div class="discover-filter-field">
+                <span class="discover-filter-label">Genre</span>
+                <label class="discover-genre"><span class="sr-only">Genre</span><select id="discover-genre"><option value="">All genres</option></select><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></label>
+              </div>
+              <div class="discover-filter-field discover-scope-field">
+                <span class="discover-filter-label">Watch status</span>
+                <div class="discover-scopes" id="discover-scopes" role="group" aria-label="Watch status"><button type="button" data-scope="all" aria-pressed="true">Both</button><button type="button" data-scope="watched" aria-pressed="false">Watched</button><button type="button" data-scope="unwatched" aria-pressed="false">To discover</button></div>
+              </div>
+              <div class="discover-filter-footer" id="discover-filter-footer" hidden>
+                <button type="button" id="discover-filters-reset" class="discover-text-button">Reset filters</button>
+              </div>
+            </div>
+          </details>
+        </section>
 
-    <div class="discover-summary"><p id="discover-count">Projecting latent cinema space…</p><button type="button" id="discover-disliked-toggle" class="discover-text-button" aria-pressed="false" hidden>Show not interested</button></div>
-    <p id="discover-status" role="status" aria-live="polite">Loading your latent space…</p>
+        <nav class="discover-tabs" aria-label="Discover mode">
+          <div class="discover-views" role="group" aria-label="Discover view">
+            <button type="button" data-view="map" aria-pressed="true" aria-controls="discover-map-workspace">
+              <i class="fa-solid fa-compass" aria-hidden="true"></i>
+              <span>Observatory</span>
+            </button>
+            <button type="button" data-view="grid" aria-pressed="false" aria-controls="discover-recommendations-view">
+              <i class="fa-solid fa-sparkles" aria-hidden="true"></i>
+              <span>Recommendations</span>
+            </button>
+          </div>
+        </nav>
+      </div>
+
+      <p id="discover-count" class="sr-only">Projecting latent cinema space…</p>
+      <div class="discover-masthead-meta">
+        <p id="discover-status" role="status" aria-live="polite">Loading your latent space…</p>
+        <button type="button" id="discover-disliked-toggle" class="discover-text-button" aria-pressed="false" hidden>Show not interested</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="discover-container discover-body">
 
     <section class="discover-mobile-picks" id="discover-mobile-picks" aria-labelledby="discover-picks-heading" hidden>
       <h2 id="discover-picks-heading">Top pick</h2>
@@ -58,9 +82,6 @@
             <button type="button" data-projection="pca" aria-pressed="false">PCA</button>
             <button type="button" data-projection="semaxis" aria-pressed="false">SemAxis</button>
             <button type="button" data-projection="preference" aria-pressed="false">Preference</button>
-          </div>
-          <div class="discover-topline-meta">
-            <span id="discover-map-size"></span>
           </div>
         </div>
 
@@ -83,7 +104,6 @@
 
         <div class="discover-stage-wrap" id="discover-stage-wrap">
           <canvas id="discover-map" role="application" aria-label="Interactive 2D latent film space" aria-describedby="discover-map-help" tabindex="0"></canvas>
-          <nav class="discover-region-bar" id="discover-region-bar" aria-label="Semantic regions"></nav>
         </div>
 
         <section class="discover-geodesic-tray" id="discover-geodesic-tray" aria-label="SLERP geodesic film bridge" hidden>
@@ -117,9 +137,9 @@
       </section>
 
       <aside class="discover-panel" id="discover-panel" aria-label="Explore a film">
-        <div class="discover-panel-heading">
+        <div class="retro-window-title discover-panel-titlebar">
           <span id="discover-panel-mode">LATENT INSPECTOR</span>
-          <span id="discover-model-badge"></span>
+          <span class="retro-window-glyphs" aria-hidden="true">&#9472; &#9633; &#215;</span>
         </div>
         <div id="discover-selection"></div>
       </aside>
@@ -140,6 +160,6 @@
     <noscript><p class="discover-notice">Enable JavaScript to explore your latent film space and recommendations.</p></noscript>
   </div>
 </main>
-<script src="{{ url_for('static', filename='js/discover_observatory.js') }}?v=3" defer></script>
-<script src="{{ url_for('static', filename='js/discover_feed.js') }}?v=17" defer></script>
+<script src="{{ url_for('static', filename='js/discover_observatory.js') }}?v=7" defer></script>
+<script src="{{ url_for('static', filename='js/discover_feed.js') }}?v=23" defer></script>
 {% endblock %}
