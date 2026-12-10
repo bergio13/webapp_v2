@@ -94,7 +94,7 @@ def test_map_links_surface_taste_anchors_and_creative_lineage(app_module):
     history = [{"movie": "Coraline", "tmdb_id": 14836, "rating": 5, "v_date": "2025-01-01"}]
     data = build_map({"items": items, "dimensions": 4, "version": "lineage-test"}, history, items)
 
-    by_pair = {tuple(sorted((l["source"], l["target"]))): l for l in data["links"]}
+    by_pair = {tuple(sorted((link["source"], link["target"]))): link for link in data["links"]}
     ww_cor = by_pair.get(("movie:14836", "movie:791523"))
     assert ww_cor is not None
     assert ww_cor["kind"] == "taste"
