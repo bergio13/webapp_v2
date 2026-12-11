@@ -647,7 +647,7 @@ body.edit_movie_page .edit-form-card form {
 }
 
 .edit-season-btn:hover,
-.edit-season-btn.is-active {
+.edit-season-btn[aria-pressed="true"] {
   background: var(--home-action);
   border-color: var(--home-action);
   color: var(--home-action-ink);
@@ -743,50 +743,6 @@ body.edit_movie_page .sentiment-option[data-level="5"].active {
   border-color: var(--edit-s5-border);
   color: var(--edit-s5-ink);
   box-shadow: inset 0 -2px 0 var(--edit-s5-ink);
-}
-
-/* ── Segmented Toggle & Context Chips ── */
-.edit-segmented {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0;
-  border: 1px solid var(--vapor-outline);
-  border-radius: 3px;
-  overflow: hidden;
-  background: var(--vapor-page);
-}
-
-.edit-segmented-option {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  min-height: 42px;
-  padding: 8px 12px;
-  color: var(--vapor-muted);
-  font: 600 0.84rem/1.2 var(--font-body);
-  cursor: pointer;
-  transition: background-color 140ms ease, color 140ms ease;
-}
-
-.edit-segmented-option + .edit-segmented-option {
-  border-left: 1px solid var(--vapor-edge);
-}
-
-.edit-segmented-option:hover {
-  background: var(--vapor-hover);
-  color: var(--vapor-ink);
-}
-
-.edit-segmented-option:has(input:checked) {
-  background: var(--home-action);
-  color: var(--home-action-ink);
-}
-
-.edit-segmented-option:has(input:focus-visible) {
-  outline: 2px solid var(--vapor-accent);
-  outline-offset: -2px;
 }
 
 .edit-context-row {

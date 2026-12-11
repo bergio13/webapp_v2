@@ -2,8 +2,8 @@
 {% block page_title %}Edit {{ form.movie or 'Entry' }} · Kineto{% endblock %}
 {% block head %}
 {{ super() }}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/partials/_edit_movie.css', v=3) }}" />
-<script defer src="{{ url_for('static', filename='js/edit_movie.js', v=1) }}"></script>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/partials/_edit_movie.css', v=5) }}" />
+<script defer src="{{ url_for('static', filename='js/edit_movie.js', v=3) }}"></script>
 {% endblock %}
 {% block body_class %} edit_movie_page{% endblock %}
 {% block content %}
@@ -121,6 +121,7 @@
       >
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
         <input type="hidden" name="edit_form" value="1" />
+        <input type="hidden" name="tv" value="{{ form.tv }}" />
         <input type="hidden" name="movie_id" id="movie_id" value="{{ form.movie_id }}" />
         <input type="hidden" name="next" value="{{ next_url }}" />
         <input type="hidden" name="tmdb_id" id="edit-tmdb-id" value="{{ form.tmdb_id }}" />
@@ -160,6 +161,11 @@
             {% endif %}
           </div>
 
+          <div id="edit-tmdb-seasons-wrap" class="edit-field" role="group" aria-labelledby="edit-tmdb-season-label" hidden>
+            <span class="edit-label" id="edit-tmdb-season-label">Season</span>
+            <div id="edit-tmdb-seasons" class="edit-tmdb-seasons"></div>
+          </div>
+
           <!-- Optional Collapsible TMDB Search & Poster Matcher -->
           <div id="edit-tmdb-panel" class="edit-tmdb-panel" hidden>
             <div class="edit-tmdb-search-row">
@@ -174,10 +180,6 @@
             </div>
             <p id="edit-tmdb-status" class="edit-tmdb-status" role="status"></p>
             <ul id="edit-tmdb-results" class="edit-tmdb-results" aria-label="TMDB matches"></ul>
-            <div id="edit-tmdb-seasons-wrap" hidden>
-              <p class="edit-field-hint" style="margin-bottom: 6px;">Pick a season to update the title &amp; season poster:</p>
-              <div id="edit-tmdb-seasons" class="edit-tmdb-seasons"></div>
-            </div>
           </div>
 
           <div id="edit-tmdb-match-bar" class="edit-tmdb-match-bar" hidden>
@@ -206,44 +208,26 @@
             <h2 class="edit-section-title">Screening details</h2>
           </div>
 
-          <div class="edit-grid-2">
-            <div class="edit-field">
-              <div class="edit-field-label-row">
-                <label for="watch-date" class="edit-label">Watch date</label>
-                <div class="edit-date-shortcuts">
-                  <button type="button" class="edit-inline-link" data-date-offset="0">Today</button>
-                  <button type="button" class="edit-inline-link" data-date-offset="-1">Yesterday</button>
-                </div>
-              </div>
-              <input
-                type="date"
-                class="edit-input"
-                id="watch-date"
-                name="date"
-                value="{{ form.date }}"
-                max="{{ today_iso }}"
-                {% if errors.date %}aria-invalid="true" aria-describedby="edit-error-date"{% endif %}
-              />
-              {% if errors.date %}
-              <p class="edit-field-error" id="edit-error-date">{{ errors.date }}</p>
-              {% endif %}
-            </div>
-
-            <div class="edit-field">
-              <span class="edit-label" id="edit-format-label">Format</span>
-              <div class="edit-segmented" role="radiogroup" aria-labelledby="edit-format-label">
-                <label class="edit-segmented-option">
-                  <input class="sr-only" type="radio" name="tv" value="0" {% if form.tv != '1' %}checked{% endif %} />
-                  <i class="fa-solid fa-film" aria-hidden="true"></i>
-                  <span>Movie</span>
-                </label>
-                <label class="edit-segmented-option">
-                  <input class="sr-only" type="radio" name="tv" value="1" {% if form.tv == '1' %}checked{% endif %} />
-                  <i class="fa-solid fa-tv" aria-hidden="true"></i>
-                  <span>TV Series</span>
-                </label>
+          <div class="edit-field">
+            <div class="edit-field-label-row">
+              <label for="watch-date" class="edit-label">Watch date</label>
+              <div class="edit-date-shortcuts">
+                <button type="button" class="edit-inline-link" data-date-offset="0">Today</button>
+                <button type="button" class="edit-inline-link" data-date-offset="-1">Yesterday</button>
               </div>
             </div>
+            <input
+              type="date"
+              class="edit-input"
+              id="watch-date"
+              name="date"
+              value="{{ form.date }}"
+              max="{{ today_iso }}"
+              {% if errors.date %}aria-invalid="true" aria-describedby="edit-error-date"{% endif %}
+            />
+            {% if errors.date %}
+            <p class="edit-field-error" id="edit-error-date">{{ errors.date }}</p>
+            {% endif %}
           </div>
 
           <div class="edit-context-row">

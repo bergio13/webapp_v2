@@ -2,13 +2,14 @@
 {% block page_title %}Add Watch · Kineto{% endblock %}
 {% block head %}
   {{ super() }}
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/add_movie.css', v=7) }}" />
-  <script defer src="{{ url_for('static', filename='js/add_movie.js', v=5) }}"></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/add_movie.css', v=8) }}" />
+  <script defer src="{{ url_for('static', filename='js/add_movie.js', v=6) }}"></script>
 {% endblock %}
 {% block body_class %} add-movie-page{% endblock %}
 {% block content %}
 {% set matched = form.mode == 'search' and form.tmdb_id %}
 {% set manual = form.mode == 'manual' %}
+{% set is_tv = form.tv == '1' or (manual and form.season) %}
 {% macro field_error(name) -%}
   <p class="watch-error" id="watch-error-{{ name }}" {% if name not in errors %}hidden{% endif %}>{{ errors.get(name, '') }}</p>
 {%- endmacro %}
@@ -48,7 +49,7 @@
 
           <div class="add-preview-summary">
             <div class="add-preview-meta-badges">
-              <span id="add-live-type" class="add-preview-badge is-type">{{ 'TV Series' if form.tv == '1' else 'Movie' }}</span>
+              <span id="add-live-type" class="add-preview-badge is-type">{{ 'TV Series' if is_tv else 'Movie' }}</span>
               <span id="add-live-year" class="add-preview-badge is-year">{{ form.year or '—' }}</span>
               <span id="add-live-sentiment" class="add-preview-badge is-sentiment" data-level="{{ form.rating or '' }}">
                 {{ form.rating or 'Unrated' }}
@@ -74,7 +75,7 @@
               <dt>Director</dt>
               <dd id="add-live-director">{{ form.director or '—' }}</dd>
             </div>
-            <div class="add-preview-row" id="add-live-season-row" {% if form.tv != '1' %}hidden{% endif %}>
+            <div class="add-preview-row" id="add-live-season-row" {% if not is_tv %}hidden{% endif %}>
               <dt>Season</dt>
               <dd id="add-live-season">—</dd>
             </div>
@@ -110,6 +111,7 @@
             data-director-url="{{ url_for('movies.api_director') }}"
             data-seasons-url="{{ url_for('movies.tv_seasons', series_id=0) }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <input type="hidden" name="tv" value="{{ form.tv if form.tv == '1' else '0' }}" />
         <input type="hidden" name="mode" value="{{ form.mode or 'search' }}" />
         <input type="hidden" name="tmdb_id" value="{{ form.tmdb_id }}" />
         <input type="hidden" name="poster_url" value="{{ form.poster_url }}" />
@@ -120,7 +122,7 @@
           <p class="watch-error watch-save-error" role="alert" tabindex="-1">{{ errors.save }}</p>
         {% endif %}
 
-        <!-- Block 1: Title Search / Matched Preview -->
+        <!-- Block 1: Title & Season -->
         <div class="add-form-block">
           <div class="field field-first" id="watch-search" {% if matched %}hidden{% endif %}>
             <input class="input" id="watch-title" name="title" value="{{ form.title }}" placeholder=" " autocomplete="off" required
@@ -139,6 +141,31 @@
               <h2 id="watch-preview-title">{{ form.title }}</h2>
             </div>
             <button type="button" class="watch-link" id="watch-change-title">Change title</button>
+          </div>
+
+          <div id="watch-season-fields" {% if not manual and not (matched and is_tv) %}hidden{% endif %}>
+            <section class="watch-season" id="watch-seasons" aria-labelledby="watch-season-label"
+                     {% if not matched or form.tv != '1' %}hidden{% endif %}>
+              <div class="watch-field-heading">
+                <h2 id="watch-season-label" tabindex="-1" aria-describedby="watch-error-season">Season</h2>
+                <button type="button" class="watch-link" id="watch-change-season" aria-controls="watch-season-options"
+                        aria-expanded="false" hidden>Change season</button>
+              </div>
+              <div class="watch-season-selection" id="watch-season-selection" aria-live="polite" hidden>
+                <div class="watch-poster"><img id="watch-preview-poster" alt="" hidden /></div>
+                <p class="watch-season-name" id="watch-preview-season"></p>
+              </div>
+              <p class="watch-status" id="watch-season-status" role="status"></p>
+              <button type="button" class="watch-link" id="watch-retry-seasons" hidden>Retry seasons</button>
+              <div class="watch-options" id="watch-season-options" aria-labelledby="watch-season-label"
+                   aria-describedby="watch-error-season" role="group" hidden></div>
+            </section>
+            <div class="field field-director" id="watch-manual-season" {% if not manual %}hidden{% endif %}>
+              <input class="input" type="number" inputmode="numeric" min="0" id="watch-season-number" name="season"
+                     placeholder=" " value="{{ form.season }}" aria-describedby="watch-error-season" {% if errors.season %}aria-invalid="true"{% endif %} />
+              <label class="label" for="watch-season-number">Season number (TV only, 0 for specials)</label>
+            </div>
+            {{ field_error('season') }}
           </div>
 
           <div class="field field-director" id="watch-manual-year" {% if not manual %}hidden{% endif %}>
@@ -172,47 +199,7 @@
           {{ field_error('date') }}
         </div>
 
-        <!-- Block 4: Media Type & Season -->
-        <div class="add-form-block media-type-section">
-          <p class="add-section-kicker">Format</p>
-          <div class="segmented-toggle" role="group" aria-label="Media type">
-            <label id="segment_movie" class="segmented-btn{% if form.tv != '1' %} active{% endif %}">
-              <input class="watch-visually-hidden" type="radio" name="tv" value="0" {% if form.tv != '1' %}checked{% endif %} />
-              <i class="fa-solid fa-film" aria-hidden="true"></i>
-              <span>Movie</span>
-            </label>
-            <label id="segment_tv" class="segmented-btn{% if form.tv == '1' %} active{% endif %}">
-              <input class="watch-visually-hidden" type="radio" name="tv" value="1" {% if form.tv == '1' %}checked{% endif %} />
-              <i class="fa-solid fa-tv" aria-hidden="true"></i>
-              <span>TV Series</span>
-            </label>
-          </div>
-
-          <section class="watch-season" id="watch-seasons" aria-labelledby="watch-season-label"
-                   {% if not matched or form.tv != '1' %}hidden{% endif %}>
-            <div class="watch-field-heading">
-              <h2 id="watch-season-label" tabindex="-1" aria-describedby="watch-error-season">Season</h2>
-              <button type="button" class="watch-link" id="watch-change-season" aria-controls="watch-season-options"
-                      aria-expanded="false" hidden>Change season</button>
-            </div>
-            <div class="watch-season-selection" id="watch-season-selection" aria-live="polite" hidden>
-              <div class="watch-poster"><img id="watch-preview-poster" alt="" hidden /></div>
-              <p class="watch-season-name" id="watch-preview-season"></p>
-            </div>
-            <p class="watch-status" id="watch-season-status" role="status"></p>
-            <button type="button" class="watch-link" id="watch-retry-seasons" hidden>Retry seasons</button>
-            <div class="watch-options" id="watch-season-options" aria-labelledby="watch-season-label"
-                 aria-describedby="watch-error-season" role="group" hidden></div>
-          </section>
-          <div class="field field-director" id="watch-manual-season" {% if not manual or form.tv != '1' %}hidden{% endif %}>
-            <input class="input" type="number" inputmode="numeric" min="0" id="watch-season-number" name="season"
-                   placeholder=" " value="{{ form.season }}" aria-describedby="watch-error-season" {% if errors.season %}aria-invalid="true"{% endif %} />
-            <label class="label" for="watch-season-number">Season number (0 for specials)</label>
-          </div>
-          {{ field_error('season') }}
-        </div>
-
-        <!-- Block 5: Screening Context & Optional Director -->
+        <!-- Block 4: Screening Context & Optional Director -->
         <div class="add-form-block">
           <p class="add-section-kicker">Screening context</p>
           <div class="context-chips-group watch-context">

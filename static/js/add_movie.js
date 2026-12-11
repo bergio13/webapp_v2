@@ -62,10 +62,14 @@
     return d.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
   }
 
+  function isTvSeries() {
+    return mediaType.value === "1" || (mode.value === "manual" && seasonNumber.value !== "");
+  }
+
   function syncLivePreview() {
     const titleVal = title.value.trim();
     const yearVal = field("year").value.trim();
-    const isTv = mediaType.value === "1";
+    const isTv = isTvSeries();
     const ratingVal = field("rating").value.trim();
     const seasonLabel = seasonNumber.value
       ? field("season_name").value || (seasonNumber.value === "0" ? "Specials" : "Season " + seasonNumber.value)
@@ -218,9 +222,9 @@
     }, 280);
   }
 
-  function toggleManualSeason(visible) {
+  function toggleManualSeason(visible, required = visible) {
     byId("manual-season").hidden = !visible;
-    seasonNumber.required = visible;
+    seasonNumber.required = required;
   }
 
   function updatePreview() {
@@ -344,12 +348,7 @@
     }
   }
 
-  function updateMediaTypeStyle() {
-    for (const option of mediaType) option.closest("label").classList.toggle("active", option.checked);
-  }
-
   function renderTitleMode() {
-    updateMediaTypeStyle();
     const matched = Boolean(tmdbId.value);
     const manual = mode.value === "manual";
     const isTv = mediaType.value === "1";
@@ -357,8 +356,9 @@
     byId("selected").hidden = !matched;
     byId("manual-year").hidden = !manual;
     toggleDirector(Boolean(director.value) || (manual && Boolean(title.value.trim())));
+    byId("season-fields").hidden = !manual && !(matched && isTv);
     byId("seasons").hidden = !matched || !isTv;
-    toggleManualSeason(manual && isTv);
+    toggleManualSeason(manual, manual && isTv);
     byId("mode-switch").textContent = manual ? "Search titles" : "Add manually";
 
     if (manual) {
@@ -387,6 +387,7 @@
     directorRequest?.abort();
     fetchedDirector = "";
     if (tmdbId.value || nextMode !== mode.value) director.value = "";
+    if (tmdbId.value) mediaType.value = "0";
     for (const name of ["tmdb_id", "poster_url", "year", "season", "season_name", "season_poster"]) {
       field(name).value = "";
     }
@@ -457,18 +458,6 @@
     resetTitle(mode.value === "search" ? "manual" : "search");
   });
   byId("change-title").addEventListener("click", () => resetTitle("search"));
-  for (const option of mediaType) {
-    option.addEventListener("change", () => {
-      if (tmdbId.value) {
-        resetTitle("search");
-        return;
-      }
-      updateMediaTypeStyle();
-      toggleManualSeason(mode.value === "manual" && mediaType.value === "1");
-      showError("season", "", seasonNumber);
-      syncLivePreview();
-    });
-  }
   retrySeasons.addEventListener("click", loadSeasons);
   changeSeason.addEventListener("click", () => {
     const opening = seasonOptions.hidden;
@@ -524,7 +513,7 @@
       showError("title", "Select a search result or add the title manually.", title);
       firstInvalid = title;
     }
-    if (mediaType.value === "1" && !seasonNumber.value) {
+    if (isTvSeries() && !seasonNumber.value) {
       showError("season", "Choose a season.", seasonNumber);
       firstInvalid ||= seasonOptions.hidden ? byId("season-label") : seasonOptions.firstElementChild;
     }

@@ -26,7 +26,7 @@
     const genreInput = document.getElementById("genre");
     const dateInput = document.getElementById("watch-date");
     const ratingInput = document.getElementById("rating");
-    const tvRadios = form.querySelectorAll('input[name="tv"]');
+    const tvInput = form.elements.namedItem("tv");
     const cinemaInput = document.getElementById("edit-cinema");
     const rewatchInput = document.getElementById("edit-rewatch");
     const cinemaStateEl = document.getElementById("edit-cinema-state");
@@ -74,12 +74,7 @@
     let currentPoster = originalPoster;
     let searchTimer = null;
     let activeSearchController = null;
-    let selectedSeriesTitle = "";
-
-    function getTvValue() {
-      const checked = form.querySelector('input[name="tv"]:checked');
-      return checked ? checked.value : "0";
-    }
+    let matchRequest;
 
     function snapshotState() {
       return JSON.stringify({
@@ -89,7 +84,7 @@
         genre: genreInput ? genreInput.value.trim() : "",
         date: dateInput ? dateInput.value.trim() : "",
         rating: ratingInput ? ratingInput.value : "3",
-        tv: getTvValue(),
+        tv: tvInput.value,
         cinema: cinemaInput ? cinemaInput.checked : false,
         rewatch: rewatchInput ? rewatchInput.checked : false,
         poster: currentPoster,
@@ -129,7 +124,7 @@
       const genre = (genreInput && genreInput.value.trim()) || "—";
       const dateVal = dateInput ? dateInput.value.trim() : "";
       const rating = (ratingInput && ratingInput.value) || "3";
-      const isTv = getTvValue() === "1";
+      const isTv = tvInput.value === "1";
       const isCinema = Boolean(cinemaInput && cinemaInput.checked);
       const isRewatch = Boolean(rewatchInput && rewatchInput.checked);
 
@@ -168,12 +163,6 @@
     [titleInput, yearInput, directorInput, genreInput, dateInput].forEach((el) => {
       if (el) el.addEventListener("input", syncPreview);
     });
-    tvRadios.forEach((radio) => radio.addEventListener("change", () => {
-      syncPreview();
-      if (rematchPanel && !rematchPanel.hidden && rematchInput && rematchInput.value.trim().length >= 2) {
-        runTmdbSearch(rematchInput.value.trim());
-      }
-    }));
     if (cinemaInput) cinemaInput.addEventListener("change", syncPreview);
     if (rewatchInput) rewatchInput.addEventListener("change", syncPreview);
 
@@ -203,15 +192,14 @@
       if (rematchSeasonsList) rematchSeasonsList.innerHTML = "";
     }
 
-    async function loadTvSeasons(seriesId, baseTitle) {
+    async function loadTvSeasons(item, signal) {
       if (!rematchSeasonsWrap || !rematchSeasonsList) return;
-      clearSeasonPicker();
-      selectedSeriesTitle = baseTitle;
-      const url = seasonsUrlTemplate.replace("/0/", `/${seriesId}/`);
+      const url = seasonsUrlTemplate.replace("/0/", `/${item.id}/`);
       try {
-        const res = await fetch(url);
+        const res = await fetch(url, { signal });
         if (!res.ok) return;
         const data = await res.json();
+        if (signal.aborted) return;
         if (data.director && directorInput) {
           directorInput.value = data.director;
         }
@@ -224,14 +212,13 @@
           btn.type = "button";
           btn.className = "edit-season-btn";
           btn.textContent = season.name || `Season ${season.number}`;
+          btn.setAttribute("aria-pressed", "false");
           btn.addEventListener("click", () => {
-            rematchSeasonsList.querySelectorAll(".edit-season-btn").forEach((b) => b.classList.remove("is-active"));
-            btn.classList.add("is-active");
-            if (titleInput) titleInput.value = `${selectedSeriesTitle}, ${season.name || `Season ${season.number}`}`;
-            if (season.poster && seasonPosterInput) {
-              seasonPosterInput.value = season.poster;
-              setPosterPreview(season.poster);
-            }
+            rematchSeasonsList.querySelector('[aria-pressed="true"]')?.setAttribute("aria-pressed", "false");
+            btn.setAttribute("aria-pressed", "true");
+            if (titleInput) titleInput.value = `${item.title}, ${season.name || `Season ${season.number}`}`;
+            seasonPosterInput.value = season.poster || "";
+            setPosterPreview(season.poster || item.poster || originalPoster);
             if (season.air_date && yearInput && season.air_date.length >= 4) {
               yearInput.value = season.air_date.slice(0, 4);
             }
@@ -245,7 +232,12 @@
     }
 
     async function applyTmdbMatch(item) {
-      const isTv = getTvValue() === "1";
+      matchRequest?.abort();
+      matchRequest = new AbortController();
+      const { signal } = matchRequest;
+      const isTv = item.type === "tv";
+      tvInput.value = isTv ? "1" : "0";
+      clearSeasonPicker();
       if (titleInput && item.title) titleInput.value = item.title;
       if (yearInput && item.year) yearInput.value = String(item.year).slice(0, 4);
       if (tmdbIdInput) tmdbIdInput.value = String(item.id || "");
@@ -254,9 +246,7 @@
       if (refreshTmdbInput) refreshTmdbInput.value = "0";
       if (genreInput) genreInput.value = "";
 
-      if (item.poster) {
-        setPosterPreview(item.poster);
-      }
+      setPosterPreview(item.poster || originalPoster);
 
       if (matchBar && matchText) {
         matchText.textContent = `Matched TMDB: ${item.title}${item.year ? ` (${item.year})` : ""}`;
@@ -264,17 +254,22 @@
       }
       if (rematchResults) rematchResults.innerHTML = "";
       if (rematchStatus) rematchStatus.textContent = "";
+      if (rematchPanel && rematchToggle) {
+        rematchPanel.hidden = true;
+        rematchToggle.setAttribute("aria-expanded", "false");
+        rematchToggle.focus({ preventScroll: true });
+      }
+      syncPreview();
 
       if (item.id) {
         if (isTv) {
-          await loadTvSeasons(item.id, item.title);
+          await loadTvSeasons(item, signal);
         } else {
-          clearSeasonPicker();
           try {
-            const res = await fetch(`${directorUrl}?id=${encodeURIComponent(item.id)}&type=movie`);
+            const res = await fetch(`${directorUrl}?id=${encodeURIComponent(item.id)}&type=movie`, { signal });
             if (res.ok) {
               const data = await res.json();
-              if (data.director && directorInput) {
+              if (!signal.aborted && data.director && directorInput) {
                 directorInput.value = data.director;
               }
             }
@@ -296,12 +291,11 @@
       }
 
       activeSearchController = new AbortController();
-      const isTv = getTvValue() === "1";
-      rematchStatus.textContent = `Searching ${isTv ? "TV series" : "movies"} on TMDB…`;
+      rematchStatus.textContent = "Searching TMDB titles…";
 
       try {
         const sep = searchUrl.includes("?") ? "&" : "?";
-        const url = `${searchUrl}${sep}q=${encodeURIComponent(query)}&tv=${isTv ? "1" : "0"}`;
+        const url = `${searchUrl}${sep}q=${encodeURIComponent(query)}`;
         const res = await fetch(url, { signal: activeSearchController.signal });
         const payload = await res.json();
         if (!res.ok || payload.error) {
@@ -312,7 +306,7 @@
         const results = Array.isArray(payload) ? payload : [];
         rematchResults.innerHTML = "";
         if (results.length === 0) {
-          rematchStatus.textContent = `No ${isTv ? "series" : "movies"} found for “${query}”.`;
+          rematchStatus.textContent = `No titles found for “${query}”.`;
           return;
         }
         rematchStatus.textContent = `${results.length} ${results.length === 1 ? "match" : "matches"} found — select one to update metadata & poster:`;
@@ -341,7 +335,7 @@
           t.textContent = item.title || "Untitled";
           const m = document.createElement("span");
           m.className = "edit-tmdb-option-meta";
-          m.textContent = `${isTv ? "TV Series" : "Movie"}${item.year ? ` · ${item.year}` : ""}`;
+          m.textContent = `${item.type === "tv" ? "TV Series" : "Movie"}${item.year ? ` · ${item.year}` : ""}`;
           copy.appendChild(t);
           copy.appendChild(m);
           btn.appendChild(copy);
@@ -396,6 +390,7 @@
 
     if (matchRevertBtn) {
       matchRevertBtn.addEventListener("click", () => {
+        matchRequest?.abort();
         if (tmdbIdInput) tmdbIdInput.value = "";
         if (posterUrlInput) posterUrlInput.value = "";
         if (seasonPosterInput) seasonPosterInput.value = "";
