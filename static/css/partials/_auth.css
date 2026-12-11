@@ -1,0 +1,368 @@
+/* ==========================================================================
+   _auth.css — Kineto Retro-OS Window on Vapor Sky Stage
+   Matches Home's Vapor Sky + Retro-OS window aesthetic across Light & Dark,
+   preserving the signature dashed-underline floating inputs + sliding bar.
+   ========================================================================== */
+@import "_vapor_theme.css?v=2";
+
+.auth-page .site-header {
+  --site-header-bg: var(--vapor-masthead);
+  --site-nav-accent: var(--vapor-accent);
+}
+
+body.app-shell.auth-page {
+  --text-primary: var(--vapor-ink);
+  --text-secondary: var(--vapor-text);
+  --text-muted: var(--vapor-muted);
+  --theme-accent: var(--vapor-accent);
+  --app-panel-title: var(--vapor-ink);
+  --auth-ok-ink: #196b60;
+
+  color: var(--vapor-ink);
+  background: var(--vapor-page);
+}
+
+:root[data-theme="dark"] body.app-shell.auth-page {
+  --auth-ok-ink: #7dbfa3;
+}
+
+body.auth-page::before {
+  background: var(--vapor-page);
+}
+
+body.auth-page :is(.whats-new-modal, .pwa-install-hud) {
+  --text-primary: #edf5f8;
+  --text-secondary: #d0dde5;
+  --text-muted: #a9bbc4;
+  --theme-accent: #7eb5c4;
+  color: #edf5f8;
+}
+
+body.auth-page a:hover {
+  text-shadow: none;
+}
+
+/* ── Open Vapor Sky Stage ── */
+.auth-main {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: calc(100vh - var(--site-nav-height));
+  padding: clamp(2rem, 6vh, 3.5rem) clamp(1rem, 4vw, 2rem) 3.5rem;
+  background: var(--vapor-sky);
+  color: var(--vapor-ink);
+}
+
+/* ── Retro-OS Window Frame (Matches Home & Live Preview) ── */
+.auth-window {
+  width: 100%;
+  max-width: 472px;
+  padding: 3px;
+  border: 1px solid var(--vapor-window-border);
+  border-radius: 0;
+  background: var(--vapor-surface);
+  box-shadow: 6px 6px 0 var(--vapor-window-shadow);
+  box-sizing: border-box;
+}
+
+.auth-window-bar {
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 11px;
+}
+
+.auth-window-label {
+  margin: 0;
+  color: #f8f5fc;
+  font: 700 0.72rem/1.2 var(--font-mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+:root[data-theme="dark"] .auth-window-label {
+  color: #eef6f9;
+}
+
+.auth-window-body {
+  padding: clamp(1.5rem, 3.2vw, 2rem) clamp(1.4rem, 3.8vw, 2.25rem) clamp(1.65rem, 3.2vw, 2.1rem);
+  background: var(--vapor-surface);
+}
+
+.auth-subtitle {
+  margin: 0 0 1.4rem;
+  color: var(--vapor-muted);
+  font: 400 0.9rem/1.5 var(--font-display);
+}
+
+/* ── Inline Error Banner ── */
+.auth-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  margin: 0 0 1.5rem;
+  padding: 9px 12px;
+  border: 1px solid var(--vapor-danger);
+  border-left: 3px solid var(--vapor-danger);
+  border-radius: 0;
+  background: var(--vapor-danger-hover);
+  color: var(--vapor-danger);
+  font: 600 0.85rem/1.45 var(--font-display);
+}
+
+.auth-alert i {
+  margin-top: 2px;
+  flex-shrink: 0;
+}
+
+/* Override global legacy form max-width clamp */
+body.auth-page .auth-window form {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+}
+
+/* ── Signature Dashed-Underline Floating Fields ── */
+.auth-page .field {
+  position: relative;
+  width: 100%;
+  margin: 2rem 0 0.45rem;
+  border-bottom: 2px dashed var(--vapor-outline);
+  transition: border-color 180ms ease;
+}
+
+.auth-page .field:first-child {
+  margin-top: 0.65rem;
+}
+
+.auth-page .field::after {
+  content: "";
+  position: relative;
+  display: block;
+  height: 3px;
+  width: 100%;
+  background: var(--vapor-accent);
+  transform: scaleX(0);
+  transform-origin: 0%;
+  transition: transform 360ms ease;
+  top: 2px;
+}
+
+.auth-page .field:focus-within {
+  border-color: transparent;
+}
+
+.auth-page .field:focus-within::after {
+  transform: scaleX(1);
+}
+
+.auth-page .field.is-invalid {
+  border-bottom-color: var(--vapor-danger);
+}
+
+.auth-page .field.is-invalid::after {
+  background: var(--vapor-danger);
+}
+
+.auth-page .input {
+  width: 100%;
+  margin: 0;
+  padding: 0.45rem 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--vapor-ink);
+  font: 600 1.04rem/1.45 var(--font-display);
+  caret-color: var(--vapor-accent);
+  box-sizing: border-box;
+}
+
+.auth-page .field-password .input {
+  padding-right: 40px;
+}
+
+.auth-page .input:focus-visible {
+  outline: none;
+}
+
+.auth-page .input:-webkit-autofill,
+.auth-page .input:-webkit-autofill:hover,
+.auth-page .input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--vapor-ink);
+  box-shadow: 0 0 0 1000px var(--vapor-surface) inset;
+  transition: background-color 9999s ease-in-out 0s;
+}
+
+.auth-page .label {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 1;
+  color: var(--vapor-muted);
+  font: 600 0.96rem/1.4 var(--font-display);
+  transform-origin: 0%;
+  transform: translateY(0.45rem);
+  transition: transform 260ms ease, color 180ms ease;
+  pointer-events: none;
+}
+
+.auth-page .field:focus-within .label,
+.auth-page .input:not(:placeholder-shown) + .label,
+.auth-page .input:-webkit-autofill + .label {
+  transform: scale(0.76) translateY(-1.5rem);
+  color: var(--vapor-accent);
+  font-family: var(--font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.auth-page .field.is-invalid .label,
+.auth-page .field.is-invalid:focus-within .label {
+  color: var(--vapor-danger);
+}
+
+/* ── Minimal Password Toggle ── */
+.auth-pw-toggle {
+  position: absolute;
+  right: 0;
+  bottom: 4px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  color: var(--vapor-muted);
+  font-size: 0.92rem;
+  cursor: pointer;
+  transition: color 150ms ease;
+}
+
+.auth-pw-toggle:hover,
+.auth-pw-toggle[aria-pressed="true"] {
+  color: var(--vapor-accent);
+}
+
+/* ── Live Password Feedback ── */
+.auth-field-feedback {
+  margin: 0.35rem 0 0;
+  font: 600 0.78rem/1.35 var(--font-mono);
+  color: var(--vapor-muted);
+}
+
+.auth-field-feedback.is-error {
+  color: var(--vapor-danger);
+}
+
+.auth-field-feedback.is-ok {
+  color: var(--auth-ok-ink);
+}
+
+/* ── Primary Action Button (Matches Add/Edit Movie) ── */
+.auth-actions {
+  margin-top: 1.85rem;
+}
+
+.auth-submit {
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 10px 20px;
+  margin: 0;
+  border: 1px solid var(--home-action);
+  border-radius: 3px;
+  background: var(--home-action);
+  color: var(--home-action-ink);
+  font: 700 0.9rem/1.2 var(--font-display);
+  letter-spacing: -0.01em;
+  text-transform: none;
+  cursor: pointer;
+  transition: opacity 150ms ease, transform 120ms ease;
+}
+
+.auth-submit:hover {
+  opacity: 0.9;
+}
+
+.auth-submit:active {
+  transform: translateY(1px);
+}
+
+/* ── Retro-OS Window Status Bar Footer ── */
+.auth-window-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 18px;
+  padding: 12px clamp(1.4rem, 3.8vw, 2.25rem);
+  background: var(--vapor-raised);
+  border-top: 1px solid var(--vapor-edge);
+}
+
+.auth-window-footer p {
+  margin: 0;
+  color: var(--vapor-muted);
+  font: 600 0.78rem/1.45 var(--font-mono);
+}
+
+.auth-window-footer a {
+  color: var(--vapor-accent);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.auth-window-footer a:hover {
+  color: var(--vapor-ink);
+}
+
+.auth-main--entry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto minmax(0, 3fr);
+  justify-items: center;
+}
+
+.auth-main--entry > .auth-window {
+  grid-row: 2;
+}
+
+@media (max-width: 600px) {
+  .auth-main {
+    justify-content: center;
+    padding-block: 1.5rem 2rem;
+  }
+
+  .auth-window {
+    box-shadow: 4px 4px 0 var(--vapor-window-shadow);
+  }
+
+  .auth-page .input {
+    font-size: 1rem;
+  }
+
+  .auth-window-footer {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 10px;
+    padding: 11px 14px;
+  }
+
+  .auth-window-footer p {
+    font-size: 0.7rem;
+    white-space: nowrap;
+  }
+}

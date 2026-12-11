@@ -366,7 +366,49 @@ def remove_movie_by_id(movie_id, parent_id):
     return bool(response.data)
 
 
-def update_movie(lista_id, parent_id, movie, director, p_year, rating, poster, tv_show):
+def get_movie_by_id(lista_id, parent_id):
+    """Fetch a single watched entry owned by parent_id, or None if not found."""
+    response = (
+        client.table('lista')
+        .select('*')
+        .eq('lista_id', lista_id)
+        .eq('parent_id', parent_id)
+        .execute()
+    )
+    rows = response.data or []
+    if not rows:
+        return None
+    row = rows[0]
+    return {
+        "id": row['lista_id'],
+        "movie": row.get('movie') or "",
+        "director": row.get('director') or "",
+        "genre": row.get('genre') or "",
+        "p_year": row.get('p_year'),
+        "v_date": row.get('v_date') or "",
+        "rating": row.get('rating'),
+        "rewatch": _normalize_flag(row.get('rewatch')),
+        "cinema": _normalize_flag(row.get('cinema')),
+        "tv_show": _normalize_flag(row.get('tv_show')),
+        "poster": row.get('poster') or "",
+    }
+
+
+def update_movie(
+    lista_id,
+    parent_id,
+    movie,
+    director,
+    p_year,
+    rating,
+    poster,
+    tv_show,
+    *,
+    v_date=None,
+    genre=None,
+    cinema=None,
+    rewatch=None,
+):
     payload = {
         "movie": movie,
         "director": director,
@@ -375,6 +417,14 @@ def update_movie(lista_id, parent_id, movie, director, p_year, rating, poster, t
         "poster": poster,
         "tv_show": _normalize_flag(tv_show),
     }
+    if v_date is not None:
+        payload["v_date"] = v_date
+    if genre is not None:
+        payload["genre"] = genre
+    if cinema is not None:
+        payload["cinema"] = _normalize_flag(cinema)
+    if rewatch is not None:
+        payload["rewatch"] = _normalize_flag(rewatch)
     response = (
         client.table('lista').update(payload).eq('lista_id', lista_id)
         .eq('parent_id', parent_id).execute()

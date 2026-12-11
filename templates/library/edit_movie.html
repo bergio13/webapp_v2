@@ -1,216 +1,363 @@
-{% extends 'base.html' %} {% block title %}Edit Movie{% endblock %} {% block
-content %}
+{% extends 'base.html' %}
+{% block page_title %}Edit {{ form.movie or 'Entry' }} · Kineto{% endblock %}
+{% block head %}
+{{ super() }}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/partials/_edit_movie.css', v=3) }}" />
+<script defer src="{{ url_for('static', filename='js/edit_movie.js', v=1) }}"></script>
+{% endblock %}
+{% block body_class %} edit_movie_page{% endblock %}
+{% block content %}
+{% set has_poster = form.poster and ('via.placeholder.com' not in form.poster) %}
+{% set rating_labels = {'1': '1 · Trash', '2': '2 · Skippable', '3': '3 · Mid', '4': '4 · Great', '5': '5 · Masterpiece'} %}
 
-
-
-<style>
-  .edit-movie-main {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    min-height: 80vh;
-    padding: 2rem;
-  }
-
-  .edit-movie-main h1 {
-    font-family: "VT323", "Courier New", monospace;
-    font-size: 2.5rem;
-    letter-spacing: 3px;
-    margin-bottom: 1.5rem;
-    color: #ffcc00;
-  }
-
-  .edit-movie-main form {
-    width: 100%;
-    max-width: 500px;
-    margin: 0 auto;
-  }
-
-  .edit-movie-main .field {
-    margin-bottom: 1.5rem;
-  }
-
-  .edit-movie-main .input,
-  .edit-movie-main .number {
-    font-family: "VT323", "Courier New", monospace;
-    font-size: 1.3rem;
-    outline: none;
-    border: none;
-    width: 100%;
-    padding: 0.5rem 0;
-    background: none;
-    color: white;
-  }
-
-  .edit-movie-main .input:valid,
-  .edit-movie-main .number:valid {
-    color: gold;
-  }
-
-  .edit-movie-main .label {
-    font-family: "VT323", "Courier New", monospace;
-    font-size: 1.2rem;
-    color: #b0bec5;
-  }
-
-  .edit-movie-main .field-group {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 1.5rem;
-  }
-
-  .edit-movie-main .button {
-    font-family: "VT323", "Courier New", monospace;
-    font-size: 1.4rem;
-    letter-spacing: 2px;
-    padding: 0.8rem 2.5rem;
-    margin-top: 1rem;
-    background: #ffcc00;
-    color: #1a1a2e;
-    border: none;
-    cursor: pointer;
-    transition: all 0.3s ease;
-  }
-
-  .edit-movie-main .button:hover {
-    background: #00ff00;
-    transform: scale(1.02);
-  }
-
-  .edit-movie-main .button-cancel {
-    background: transparent;
-    border: 2px solid #b0bec5;
-    color: #b0bec5;
-    margin-left: 1rem;
-  }
-
-  .edit-movie-main .button-cancel:hover {
-    border-color: #ff6b6b;
-    color: #ff6b6b;
-    background: transparent;
-  }
-
-  .terminal-prefix {
-    color: #ffcc00;
-    font-family: "VT323", "Courier New", monospace;
-    font-size: 1rem;
-    margin-bottom: 0.5rem;
-  }
-
-  .button-group {
-    display: flex;
-    gap: 1rem;
-    margin-top: 1.5rem;
-  }
-
-  @media (max-width: 600px) {
-    .edit-movie-main {
-      padding: 1rem;
-      min-height: 70vh;
-    }
-
-    .edit-movie-main h1 {
-      font-size: 2rem;
-    }
-
-    .edit-movie-main form {
-      max-width: 100%;
-      padding: 0 0.5rem;
-    }
-
-    .edit-movie-main .field-group {
-      grid-template-columns: 1fr;
-      gap: 0;
-    }
-
-    .button-group {
-      flex-direction: column;
-    }
-
-    .edit-movie-main .button,
-    .edit-movie-main .button-cancel {
-      width: 100%;
-      margin-left: 0;
-    }
-  }
-</style>
-
-<main class="edit-movie-main">
-  <h1>[ EDIT_MOVIE ]</h1>
-
-  <form action="/edit_movie" method="post">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
-    <input type="hidden" name="movie_id" id="movie_id" value="" />
-    <input type="hidden" name="tv" id="tv" value="" />
-
-    <!-- Title -->
-    <div class="field">
-      <input
-        type="text"
-        class="input"
-        id="movie"
-        name="movie"
-        placeholder=" "
-        required
-      />
-      <label for="movie" class="label">Title</label>
+<main class="edit-page-shell">
+  <!-- Compact Editorial Page Header -->
+  <header class="edit-page-header">
+    <div class="edit-inner">
+      <div class="edit-page-header-row">
+        <h1 id="edit-masthead-title" class="edit-page-title">{{ form.movie or 'Edit Entry' }}</h1>
+        <div class="edit-header-actions">
+          <span id="edit-unsaved-pill" class="edit-unsaved-pill" role="status" hidden>Unsaved changes</span>
+          <a href="{{ next_url }}" class="edit-back-link">
+            <i class="fa-solid fa-arrow-left" aria-hidden="true"></i>
+            <span>Back to log</span>
+          </a>
+        </div>
+      </div>
     </div>
+  </header>
 
-    <!-- Year -->
-    <div class="field">
-      <input
-        type="number"
-        class="number"
-        id="year"
-        name="year"
-        placeholder=" "
-        max="2030"
-        min="1890"
-        required
-      />
-      <label for="year" class="label">Year</label>
+  <!-- Asymmetric 2-Column Workspace -->
+  <div class="edit-inner edit-workspace">
+    <!-- Left Column: Live Retro-OS Preview Window -->
+    <aside class="edit-preview-col" aria-label="Live entry preview">
+      <div class="edit-preview-window">
+        <div class="retro-window-title edit-preview-titlebar">
+          <span class="edit-preview-titlebar-label">LIVE PREVIEW</span>
+          <span class="retro-window-glyphs" aria-hidden="true">&#9472; &#9633; &#215;</span>
+        </div>
+
+        <div class="edit-preview-body">
+          <div class="edit-preview-poster-wrap">
+            <img
+              id="edit-preview-poster-img"
+              src="{{ form.poster if has_poster else '' }}"
+              alt="{{ form.movie }} poster"
+              {% if not has_poster %}hidden{% endif %}
+            />
+            <span id="edit-preview-no-poster" class="edit-preview-no-poster" {% if has_poster %}hidden{% endif %}>
+              No poster matched
+            </span>
+          </div>
+
+          <div style="min-width: 0; display: flex; flex-direction: column; gap: 8px;">
+            <div class="edit-preview-meta-badges">
+              <span id="edit-preview-type" class="edit-preview-badge is-type">{{ 'TV Series' if form.tv == '1' else 'Movie' }}</span>
+              <span id="edit-preview-year" class="edit-preview-badge is-year">{{ form.year or '—' }}</span>
+              <span id="edit-preview-sentiment" class="edit-preview-badge is-sentiment" data-level="{{ form.rating or '3' }}">
+                {{ rating_labels.get(form.rating or '3', '3 · Mid') }}
+              </span>
+            </div>
+
+            <h2 id="edit-preview-title" class="edit-preview-title">{{ form.movie or 'Untitled entry' }}</h2>
+
+            <div class="edit-preview-flags">
+              <span id="edit-preview-flag-cinema" class="edit-preview-flag" {% if form.cinema != '1' %}hidden{% endif %}>
+                <i class="fa-solid fa-film" aria-hidden="true"></i> Cinema
+              </span>
+              <span id="edit-preview-flag-rewatch" class="edit-preview-flag" {% if form.rewatch != '1' %}hidden{% endif %}>
+                <i class="fa-solid fa-repeat" aria-hidden="true"></i> Rewatch
+              </span>
+            </div>
+          </div>
+
+          <dl class="edit-preview-details">
+            <div class="edit-preview-row">
+              <dt>Director</dt>
+              <dd id="edit-preview-director">{{ form.director or 'Unknown' }}</dd>
+            </div>
+            <div class="edit-preview-row">
+              <dt>Genre</dt>
+              <dd id="edit-preview-genre">{{ form.genre or '—' }}</dd>
+            </div>
+            <div class="edit-preview-row">
+              <dt>Watched</dt>
+              <dd id="edit-preview-date">{{ form.date or '—' }}</dd>
+            </div>
+          </dl>
+
+          <button
+            type="button"
+            id="edit-preview-drawer-btn"
+            class="edit-preview-drawer-btn trigger-movie-drawer"
+            data-movie-drawer="true"
+            data-title="{{ form.movie }}"
+            data-year="{{ form.year }}"
+            data-director="{{ form.director }}"
+            data-tv="{{ form.tv }}"
+            data-poster="{{ form.poster }}"
+          >
+            <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+            <span>View media details</span>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Right Column: Structured Edit Form -->
+    <div class="edit-form-card">
+      {% if errors.save %}
+      <p class="edit-form-alert" role="alert">{{ errors.save }}</p>
+      {% endif %}
+
+      <form
+        id="edit-movie-form"
+        action="{{ url_for('movies.edit_movie') }}"
+        method="post"
+        data-original-poster="{{ form.poster }}"
+        data-search-url="{{ url_for('movies.search_tmdb', feedback=1) }}"
+        data-director-url="{{ url_for('movies.api_director') }}"
+        data-seasons-url="{{ url_for('movies.tv_seasons', series_id=0) }}"
+      >
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <input type="hidden" name="edit_form" value="1" />
+        <input type="hidden" name="movie_id" id="movie_id" value="{{ form.movie_id }}" />
+        <input type="hidden" name="next" value="{{ next_url }}" />
+        <input type="hidden" name="tmdb_id" id="edit-tmdb-id" value="{{ form.tmdb_id }}" />
+        <input type="hidden" name="poster_url" id="edit-poster-url" value="{{ form.poster_url }}" />
+        <input type="hidden" name="season_poster" id="edit-season-poster" value="{{ form.season_poster }}" />
+        <input type="hidden" name="refresh_tmdb" id="edit-refresh-tmdb" value="0" />
+
+        <!-- Section 1: Title & TMDB Match -->
+        <section class="edit-section" aria-label="Title and TMDB match">
+          <div class="edit-section-head">
+            <h2 class="edit-section-title">Title &amp; catalog match</h2>
+            <button
+              type="button"
+              id="edit-tmdb-toggle"
+              class="edit-inline-link"
+              aria-expanded="false"
+              aria-controls="edit-tmdb-panel"
+            >
+              Re-match on TMDB
+            </button>
+          </div>
+
+          <div class="edit-field">
+            <label for="movie" class="edit-label">Title</label>
+            <input
+              type="text"
+              class="edit-input"
+              id="movie"
+              name="movie"
+              value="{{ form.movie }}"
+              required
+              autocomplete="off"
+              {% if errors.movie %}aria-invalid="true" aria-describedby="edit-error-movie"{% endif %}
+            />
+            {% if errors.movie %}
+            <p class="edit-field-error" id="edit-error-movie">{{ errors.movie }}</p>
+            {% endif %}
+          </div>
+
+          <!-- Optional Collapsible TMDB Search & Poster Matcher -->
+          <div id="edit-tmdb-panel" class="edit-tmdb-panel" hidden>
+            <div class="edit-tmdb-search-row">
+              <input
+                type="search"
+                id="edit-tmdb-query"
+                class="edit-input"
+                placeholder="Search TMDB to update poster, director, year & genre…"
+                aria-label="Search TMDB titles"
+                autocomplete="off"
+              />
+            </div>
+            <p id="edit-tmdb-status" class="edit-tmdb-status" role="status"></p>
+            <ul id="edit-tmdb-results" class="edit-tmdb-results" aria-label="TMDB matches"></ul>
+            <div id="edit-tmdb-seasons-wrap" hidden>
+              <p class="edit-field-hint" style="margin-bottom: 6px;">Pick a season to update the title &amp; season poster:</p>
+              <div id="edit-tmdb-seasons" class="edit-tmdb-seasons"></div>
+            </div>
+          </div>
+
+          <div id="edit-tmdb-match-bar" class="edit-tmdb-match-bar" hidden>
+            <span id="edit-tmdb-match-text">Matched on TMDB</span>
+            <button type="button" id="edit-tmdb-revert" class="edit-inline-link">Revert poster</button>
+          </div>
+        </section>
+
+        <!-- Section 2: Sentiment Rating -->
+        <section class="edit-section" aria-label="Sentiment rating">
+          <div class="edit-section-head">
+            <h2 class="edit-section-title">Sentiment rating</h2>
+          </div>
+
+          {% with initial_rating=form.rating, rating_required=true %}
+            {% include 'components/_sentiment_selector.html' %}
+          {% endwith %}
+          {% if errors.rating %}
+          <p class="edit-field-error" id="watch-error-rating">{{ errors.rating }}</p>
+          {% endif %}
+        </section>
+
+        <!-- Section 3: Screening Details -->
+        <section class="edit-section" aria-label="Screening details">
+          <div class="edit-section-head">
+            <h2 class="edit-section-title">Screening details</h2>
+          </div>
+
+          <div class="edit-grid-2">
+            <div class="edit-field">
+              <div class="edit-field-label-row">
+                <label for="watch-date" class="edit-label">Watch date</label>
+                <div class="edit-date-shortcuts">
+                  <button type="button" class="edit-inline-link" data-date-offset="0">Today</button>
+                  <button type="button" class="edit-inline-link" data-date-offset="-1">Yesterday</button>
+                </div>
+              </div>
+              <input
+                type="date"
+                class="edit-input"
+                id="watch-date"
+                name="date"
+                value="{{ form.date }}"
+                max="{{ today_iso }}"
+                {% if errors.date %}aria-invalid="true" aria-describedby="edit-error-date"{% endif %}
+              />
+              {% if errors.date %}
+              <p class="edit-field-error" id="edit-error-date">{{ errors.date }}</p>
+              {% endif %}
+            </div>
+
+            <div class="edit-field">
+              <span class="edit-label" id="edit-format-label">Format</span>
+              <div class="edit-segmented" role="radiogroup" aria-labelledby="edit-format-label">
+                <label class="edit-segmented-option">
+                  <input class="sr-only" type="radio" name="tv" value="0" {% if form.tv != '1' %}checked{% endif %} />
+                  <i class="fa-solid fa-film" aria-hidden="true"></i>
+                  <span>Movie</span>
+                </label>
+                <label class="edit-segmented-option">
+                  <input class="sr-only" type="radio" name="tv" value="1" {% if form.tv == '1' %}checked{% endif %} />
+                  <i class="fa-solid fa-tv" aria-hidden="true"></i>
+                  <span>TV Series</span>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <div class="edit-context-row">
+            <label class="edit-toggle-chip">
+              <input class="sr-only" type="checkbox" id="edit-cinema" name="cinema" value="1" {% if form.cinema == '1' %}checked{% endif %} />
+              <i class="fa-solid fa-film" aria-hidden="true"></i>
+              <span>Watched in cinema</span>
+              <span id="edit-cinema-state" class="edit-toggle-check">{{ 'ON' if form.cinema == '1' else 'OFF' }}</span>
+            </label>
+
+            <label class="edit-toggle-chip">
+              <input class="sr-only" type="checkbox" id="edit-rewatch" name="rewatch" value="1" {% if form.rewatch == '1' %}checked{% endif %} />
+              <i class="fa-solid fa-repeat" aria-hidden="true"></i>
+              <span>Rewatch</span>
+              <span id="edit-rewatch-state" class="edit-toggle-check">{{ 'ON' if form.rewatch == '1' else 'OFF' }}</span>
+            </label>
+          </div>
+        </section>
+
+        <!-- Section 4: Credits & Metadata -->
+        <section class="edit-section" aria-label="Credits and metadata">
+          <div class="edit-section-head">
+            <h2 class="edit-section-title">Credits &amp; metadata</h2>
+          </div>
+
+          <div class="edit-grid-2">
+            <div class="edit-field">
+              <label for="year" class="edit-label">Release year</label>
+              <input
+                type="number"
+                class="edit-input"
+                id="year"
+                name="year"
+                value="{{ form.year }}"
+                min="1880"
+                max="2035"
+                inputmode="numeric"
+                required
+                {% if errors.year %}aria-invalid="true" aria-describedby="edit-error-year"{% endif %}
+              />
+              {% if errors.year %}
+              <p class="edit-field-error" id="edit-error-year">{{ errors.year }}</p>
+              {% endif %}
+            </div>
+
+            <div class="edit-field">
+              <label for="director" class="edit-label">
+                Director <span class="edit-label-optional">(or creator)</span>
+              </label>
+              <input
+                type="text"
+                class="edit-input"
+                id="director"
+                name="director"
+                value="{{ form.director }}"
+                autocomplete="off"
+              />
+            </div>
+          </div>
+
+          <div class="edit-field">
+            <label for="genre" class="edit-label">
+              Genre <span class="edit-label-optional">(comma-separated)</span>
+            </label>
+            <input
+              type="text"
+              class="edit-input"
+              id="genre"
+              name="genre"
+              value="{{ form.genre }}"
+              placeholder="e.g. Drama, Sci-Fi"
+              autocomplete="off"
+            />
+            <p class="edit-field-hint">Your existing poster is preserved automatically unless you re-match on TMDB.</p>
+          </div>
+        </section>
+
+        <!-- Action Bar -->
+        <div class="edit-actions-bar">
+          <div class="edit-primary-actions">
+            <button type="submit" class="edit-btn edit-btn-primary">
+              <i class="fa-solid fa-check" aria-hidden="true"></i>
+              <span>Save changes</span>
+            </button>
+            <a href="{{ next_url }}" class="edit-btn edit-btn-secondary">Cancel</a>
+          </div>
+
+          {% if form.movie_id %}
+          <div>
+            <button type="button" id="edit-remove-trigger" class="edit-btn edit-btn-danger">
+              <i class="fa-regular fa-trash-can" aria-hidden="true"></i>
+              <span>Remove entry</span>
+            </button>
+            <div id="edit-remove-confirm" class="edit-danger-confirm" hidden>
+              <span class="edit-danger-prompt">Remove from log?</span>
+              <button type="submit" form="edit-remove-form" class="edit-btn edit-btn-danger-solid">
+                Confirm remove
+              </button>
+              <button type="button" id="edit-remove-cancel" class="edit-btn edit-btn-secondary">
+                Keep
+              </button>
+            </div>
+          </div>
+          {% endif %}
+        </div>
+      </form>
+
+      {% if form.movie_id %}
+      <form id="edit-remove-form" action="{{ url_for('movies.remove_movie') }}" method="post" hidden>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <input type="hidden" name="movie_id" value="{{ form.movie_id }}" />
+      </form>
+      {% endif %}
     </div>
-
-    <!-- Sentiment Rating -->
-    {% include 'components/_sentiment_selector.html' %}
-
-    <!-- Director -->
-    <div class="field">
-      <input
-        type="text"
-        class="input"
-        id="director"
-        name="director"
-        placeholder=" "
-      />
-      <label for="director" class="label">Director</label>
-    </div>
-
-    <div class="button-group">
-      <button type="submit" class="button">[ SAVE ]</button>
-      <a href="/home" class="button button-cancel">[ CANCEL ]</a>
-    </div>
-  </form>
+  </div>
 </main>
-
-<script>
-  // Populate form with URL parameters
-  const urlParams = new URLSearchParams(window.location.search);
-
-  document.getElementById("movie_id").value = urlParams.get("movie_id") || "";
-  document.getElementById("movie").value = urlParams.get("movie") || "";
-  document.getElementById("year").value = urlParams.get("year") || "";
-  document.getElementById("director").value = urlParams.get("director") || "";
-  document.getElementById("tv").value = urlParams.get("tv") || "0";
-
-  let rawRating = parseInt(urlParams.get("rating")) || 3;
-  if (rawRating > 5) {
-    rawRating = Math.ceil(rawRating / 2);
-  }
-  if (window.setSentimentRating) {
-    window.setSentimentRating(rawRating);
-  }
-</script>
-
 {% endblock %}
