@@ -796,57 +796,6 @@ body.add-movie-page .sentiment-option[data-level="5"].active {
   box-shadow: inset 0 -2px 0 var(--add-s5-ink);
 }
 
-/* ── Media Type Segmented Toggle ── */
-.add-movie-main .media-type-section {
-  margin: 0;
-}
-
-.add-movie-main .segmented-toggle {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0;
-  padding: 0;
-  border: 1px solid var(--vapor-outline);
-  border-radius: 3px;
-  background: var(--vapor-page);
-  overflow: hidden;
-  box-shadow: none;
-}
-
-.add-movie-main .segmented-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: 42px;
-  padding: 8px 12px;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  color: var(--vapor-muted);
-  font: 600 0.85rem/1.2 var(--font-body);
-  cursor: pointer;
-  transition: background-color 140ms ease, color 140ms ease;
-}
-
-.add-movie-main .segmented-btn + .segmented-btn {
-  border-left: 1px solid var(--vapor-edge);
-}
-
-.add-movie-main .segmented-btn:hover:not(.active) {
-  background: var(--vapor-hover);
-  color: var(--vapor-ink);
-}
-
-body.add-movie-page .add-movie-main .segmented-btn.active,
-body.add-movie-page .segmented-btn#segment_movie.active,
-body.add-movie-page .segmented-btn#segment_tv.active {
-  background: var(--home-action);
-  color: var(--home-action-ink);
-  border-color: transparent;
-  box-shadow: none;
-}
-
 /* ── Context Chips (Cinema / Rewatch) ── */
 .add-movie-main .watch-context {
   display: flex;

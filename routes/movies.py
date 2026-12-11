@@ -37,12 +37,12 @@ def _tmdb_poster(value):
     return None
 
 
-def _watch_metadata(form, tmdb_id, season_number):
+def _watch_metadata(form, tmdb_id, season_number, is_tv):
     title = form["title"]
     director = clean_and_capitalize_name(form["director"]) if form["director"] else ""
     poster = _tmdb_poster(form["poster_url"]) if tmdb_id else None
 
-    if form["tv"] == "1":
+    if is_tv:
         series = tmdb_service.get_tv_series_seasons(tmdb_id) if tmdb_id else None
         series = series or {}
         season = next(
@@ -112,17 +112,18 @@ def add_movie():
         errors["year"] = "Enter a four-digit year."
 
     season_number = request.form.get("season", type=int)
-    if form["tv"] == "1" and (season_number is None or season_number < 0):
+    is_tv = form["tv"] == "1" or (form["mode"] == "manual" and bool(form["season"]))
+    if is_tv and (season_number is None or season_number < 0):
         errors["season"] = "Choose a season."
 
     if errors:
         return render_template("library/add_movie.html", form=form, errors=errors), 400
 
     try:
-        title, director, genre, poster = _watch_metadata(form, tmdb_id, season_number)
+        title, director, genre, poster = _watch_metadata(form, tmdb_id, season_number, is_tv)
         insert_movies(
             title, director, genre, year, watch_date, int(form["rating"]),
-            form["rewatch"] == "1", form["tv"] == "1", poster, current_user.id, form["cinema"] == "1",
+            form["rewatch"] == "1", is_tv, poster, current_user.id, form["cinema"] == "1",
         )
     except Exception:
         current_app.logger.exception("Error adding movie")
@@ -360,7 +361,9 @@ def edit_movie():
     rating_raw = request.form.get("rating", "").strip()
     date_raw = request.form.get("date", "").strip()
     genre = request.form.get("genre", "").strip() if "genre" in request.form else (existing.get("genre") or "")
-    tv_show = "1" if request.form.get("tv") == "1" else "0"
+    tv_show = request.form.get("tv")
+    if tv_show not in {"0", "1"}:
+        tv_show = "1" if int(existing.get("tv_show") or 0) == 1 else "0"
     cinema_flag = (request.form.get("cinema") == "1") if is_full_form else bool(existing.get("cinema"))
     rewatch_flag = (request.form.get("rewatch") == "1") if is_full_form else bool(existing.get("rewatch"))
     tmdb_id = request.form.get("tmdb_id", type=int)
