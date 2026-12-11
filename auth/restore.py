@@ -237,8 +237,11 @@ def request_password_reset():
         if not email:
             if request.is_json or request.headers.get("Accept") == "application/json":
                 return jsonify({"error": "Email is required"}), 400
-            flash("Please enter a valid email address.", category="error")
-            return render_template("auth/request_password_reset.html")
+            return render_template(
+                "auth/request_password_reset.html",
+                email="",
+                error="Please enter a valid email address.",
+            )
 
         user = get_user_by_email(email)
         if user:
@@ -295,15 +298,13 @@ def reset_password(token):
             err_msg = "Password must be at least 3 characters long."
             if request.is_json or request.headers.get("Accept") == "application/json":
                 return jsonify({"error": err_msg}), 400
-            flash(err_msg, category="error")
-            return render_template("auth/reset_password.html", token=token)
+            return render_template("auth/reset_password.html", token=token, error=err_msg)
 
         if password != confirm_password:
             err_msg = "Passwords do not match."
             if request.is_json or request.headers.get("Accept") == "application/json":
                 return jsonify({"error": err_msg}), 400
-            flash(err_msg, category="error")
-            return render_template("auth/reset_password.html", token=token)
+            return render_template("auth/reset_password.html", token=token, error=err_msg)
 
         try:
             user_id = reset_token.get("user_id")
@@ -321,7 +322,6 @@ def reset_password(token):
             err_msg = "An error occurred while updating your password. Please try again."
             if request.is_json or request.headers.get("Accept") == "application/json":
                 return jsonify({"error": err_msg}), 500
-            flash(err_msg, category="error")
-            return render_template("auth/reset_password.html", token=token)
+            return render_template("auth/reset_password.html", token=token, error=err_msg)
 
     return render_template("auth/reset_password.html", token=token)

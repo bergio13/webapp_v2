@@ -919,7 +919,30 @@ body.profile_page .profile-rating-row .sentiment-badge svg {
 
 .heatmap-scroll {
   overflow-x: auto;
+  overflow-y: hidden;
   padding-bottom: 0.4rem;
+  scrollbar-width: thin;
+  scrollbar-color: var(--vapor-outline) transparent;
+}
+
+.heatmap-scroll::-webkit-scrollbar {
+  height: 6px;
+}
+
+.heatmap-scroll::-webkit-scrollbar-track,
+.heatmap-scroll::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+.heatmap-scroll::-webkit-scrollbar-thumb {
+  background: var(--vapor-edge);
+  border-radius: 2px;
+  border: 1px solid transparent;
+  background-clip: padding-box;
+}
+
+.heatmap-scroll::-webkit-scrollbar-thumb:hover {
+  background: var(--vapor-outline);
 }
 
 .heatmap-inner {
@@ -1275,8 +1298,15 @@ body.profile_page .profile-rating-row .sentiment-badge svg {
     grid-auto-flow: column;
     grid-auto-columns: 42%;
     overflow-x: auto;
+    overflow-y: hidden;
     scroll-snap-type: x proximity;
-    padding-bottom: 0.35rem;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 0.15rem;
+  }
+
+  .profile-canon-grid::-webkit-scrollbar {
+    display: none;
   }
 
   .canon-card,

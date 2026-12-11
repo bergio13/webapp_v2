@@ -136,7 +136,12 @@ body.home_page .stat-value { color: var(--vapor-ink); font: 700 1.75rem var(--fo
 body.home_page .stat-icon { font-size: 0.95rem; color: var(--vapor-accent) !important; }
 body.home_page .stat-label { color: var(--vapor-muted); font: 0.8125rem/1.5 var(--font-mono); text-transform: none; letter-spacing: 0; }
 body.home_page .stat-sub { font: 0.75rem var(--font-mono); }
-body.home_page .table-container.glass-panel { padding: 0; background: transparent !important; border: 0 !important; border-radius: 0 !important; box-shadow: none; backdrop-filter: none !important; overflow-x: auto; }
+body.home_page .table-container.glass-panel { padding: 0; background: transparent !important; border: 0 !important; border-radius: 0 !important; box-shadow: none; backdrop-filter: none !important; overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--vapor-outline) transparent; }
+body.home_page .table-container.glass-panel::-webkit-scrollbar { height: 6px; }
+body.home_page .table-container.glass-panel::-webkit-scrollbar-track,
+body.home_page .table-container.glass-panel::-webkit-scrollbar-corner { background: transparent; }
+body.home_page .table-container.glass-panel::-webkit-scrollbar-thumb { background: var(--vapor-edge); border-radius: 2px; border: 1px solid transparent; background-clip: padding-box; }
+body.home_page .table-container.glass-panel::-webkit-scrollbar-thumb:hover { background: var(--vapor-outline); }
 body.home_page .table-home { margin-top: 0; border-collapse: collapse; background: transparent; }
 .movie-log-sortbar { display: none; }
 body.home_page .table-home :is(thead, thead tr, thead th) { color: var(--vapor-muted) !important; background: var(--vapor-raised); border-bottom: 1px solid var(--vapor-edge) !important; font: 0.75rem var(--font-mono); text-shadow: none; }
@@ -315,7 +320,8 @@ body.home_page :is(.whats-new-modal, .pwa-install-hud) {
   .home-releases { border-left: 0; border-top: 1px solid var(--vapor-edge); padding: 1.5rem 0 0; }
 }
 @media (max-width: 600px) {
-  .release-grid { display: grid; grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 44%; gap: 12px; overflow-x: auto; scroll-snap-type: x proximity; padding-bottom: 12px; }
+  .release-grid { display: grid; grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 44%; gap: 12px; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x proximity; scrollbar-width: none; -webkit-overflow-scrolling: touch; padding-bottom: 4px; }
+  .release-grid::-webkit-scrollbar { display: none; }
   .release-card { scroll-snap-align: start; }
   .release-message { grid-column: auto; min-width: 220px; }
   .release-tabs { gap: 12px; }

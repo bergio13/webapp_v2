@@ -353,7 +353,8 @@ def test_signed_in_viewer_can_add_a_movie_and_find_it_in_discover(signed_in_page
     positions = [control.bounding_box()["y"] for control in controls]
     assert positions == sorted(positions) and len(set(positions)) == len(positions)
     expect(page.locator("#add-watch-form")).to_have_css("background-color", "rgba(0, 0, 0, 0)")
-    expect(page.locator("#watch-title")).to_have_css("font-family", re.compile("VT323"))
+    expect(page.locator("#watch-title")).to_have_css("font-family", re.compile("Inter"))
+    expect(page.locator("#watch-search")).to_have_css("border-bottom-style", "dashed")
     assert page.evaluate("document.documentElement.scrollWidth === window.innerWidth")
     page.get_by_role("button", name="Save watch").click()
     expect(page.get_by_text("Choose a rating.")).to_be_visible()

@@ -26,6 +26,96 @@
   let searchItems = [];
   let activeResult = -1;
   let seriesPoster = "";
+  let fetchedDirector = "";
+
+  const SENTIMENT_LABELS = {
+    "1": "1 · Trash",
+    "2": "2 · Skippable",
+    "3": "3 · Mid",
+    "4": "4 · Great",
+    "5": "5 · Masterpiece",
+  };
+  const livePoster = document.getElementById("add-live-poster");
+  const liveNoPoster = document.getElementById("add-live-no-poster");
+  const liveType = document.getElementById("add-live-type");
+  const liveYear = document.getElementById("add-live-year");
+  const liveSentiment = document.getElementById("add-live-sentiment");
+  const liveTitle = document.getElementById("add-live-title");
+  const liveDirector = document.getElementById("add-live-director");
+  const liveSeasonRow = document.getElementById("add-live-season-row");
+  const liveSeason = document.getElementById("add-live-season");
+  const liveDate = document.getElementById("add-live-date");
+  const liveFlagCinema = document.getElementById("add-live-flag-cinema");
+  const liveFlagRewatch = document.getElementById("add-live-flag-rewatch");
+  const liveDrawerBtn = document.getElementById("add-live-drawer-btn");
+  const cinemaState = document.getElementById("add-cinema-state");
+  const rewatchState = document.getElementById("add-rewatch-state");
+  const cinemaInput = field("cinema");
+  const rewatchInput = field("rewatch");
+
+  function formatDisplayDate(iso) {
+    if (!iso) return "Today";
+    const parts = iso.split("-");
+    if (parts.length !== 3) return iso;
+    const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+    if (Number.isNaN(d.getTime())) return iso;
+    return d.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+  }
+
+  function syncLivePreview() {
+    const titleVal = title.value.trim();
+    const yearVal = field("year").value.trim();
+    const isTv = mediaType.value === "1";
+    const ratingVal = field("rating").value.trim();
+    const seasonLabel = seasonNumber.value
+      ? field("season_name").value || (seasonNumber.value === "0" ? "Specials" : "Season " + seasonNumber.value)
+      : "";
+    const activePoster = field("season_poster").value || seriesPoster || field("poster_url").value || "";
+    const directorVal = director.value.trim() || fetchedDirector || "";
+    const isCinema = Boolean(cinemaInput && cinemaInput.checked);
+    const isRewatch = Boolean(rewatchInput && rewatchInput.checked);
+
+    if (liveTitle) {
+      liveTitle.textContent = titleVal || "Select a film or series";
+      liveTitle.classList.toggle("is-placeholder", !titleVal);
+    }
+    if (liveType) liveType.textContent = isTv ? "TV Series" : "Movie";
+    if (liveYear) liveYear.textContent = yearVal || "—";
+    if (liveSentiment) {
+      liveSentiment.dataset.level = ratingVal;
+      liveSentiment.textContent = SENTIMENT_LABELS[ratingVal] || "Unrated";
+    }
+    if (liveDirector) liveDirector.textContent = directorVal || "—";
+    if (liveSeasonRow) liveSeasonRow.hidden = !isTv;
+    if (liveSeason) liveSeason.textContent = seasonLabel || "—";
+    if (liveDate) liveDate.textContent = formatDisplayDate(date.value);
+
+    if (cinemaState) cinemaState.textContent = isCinema ? "ON" : "OFF";
+    if (rewatchState) rewatchState.textContent = isRewatch ? "ON" : "OFF";
+    if (liveFlagCinema) liveFlagCinema.hidden = !isCinema;
+    if (liveFlagRewatch) liveFlagRewatch.hidden = !isRewatch;
+
+    if (livePoster && liveNoPoster) {
+      if (activePoster) {
+        setPoster(livePoster, activePoster);
+        liveNoPoster.hidden = true;
+      } else {
+        livePoster.hidden = true;
+        livePoster.removeAttribute("src");
+        liveNoPoster.hidden = false;
+      }
+    }
+
+    if (liveDrawerBtn) {
+      liveDrawerBtn.hidden = !titleVal;
+      liveDrawerBtn.setAttribute("data-title", titleVal);
+      liveDrawerBtn.setAttribute("data-year", yearVal);
+      liveDrawerBtn.setAttribute("data-director", directorVal);
+      liveDrawerBtn.setAttribute("data-tv", isTv ? "1" : "0");
+      liveDrawerBtn.setAttribute("data-poster", activePoster);
+      liveDrawerBtn.setAttribute("data-tmdb-id", tmdbId.value || "");
+    }
+  }
 
   if (!date.value) {
     const now = new Date();
@@ -146,6 +236,7 @@
     setPoster(
       byId("preview-poster"), field("season_poster").value, titlePoster,
     );
+    syncLivePreview();
   }
 
   function expandSeasons(expanded) {
@@ -175,8 +266,10 @@
   }
 
   function showDirectorIfMissing(credit) {
-    const name = (credit || "").trim().toLowerCase();
-    toggleDirector(Boolean(director.value) || !name || name === "unknown");
+    const clean = (credit || "").trim();
+    fetchedDirector = clean && clean.toLowerCase() !== "unknown" ? clean : "";
+    toggleDirector(Boolean(director.value) || !fetchedDirector);
+    syncLivePreview();
   }
 
   async function loadMovieDirector() {
@@ -283,6 +376,8 @@
       updatePreview();
       if (isTv) loadSeasons();
       else loadMovieDirector();
+    } else {
+      syncLivePreview();
     }
   }
 
@@ -290,6 +385,7 @@
     stopSearch();
     seasonRequest?.abort();
     directorRequest?.abort();
+    fetchedDirector = "";
     if (tmdbId.value || nextMode !== mode.value) director.value = "";
     for (const name of ["tmdb_id", "poster_url", "year", "season", "season_name", "season_poster"]) {
       field(name).value = "";
@@ -322,6 +418,7 @@
   title.addEventListener("input", () => {
     showError("title", "", title);
     if (mode.value === "manual") toggleDirector(Boolean(title.value.trim()));
+    syncLivePreview();
     scheduleSearch();
   });
 
@@ -369,6 +466,7 @@
       updateMediaTypeStyle();
       toggleManualSeason(mode.value === "manual" && mediaType.value === "1");
       showError("season", "", seasonNumber);
+      syncLivePreview();
     });
   }
   retrySeasons.addEventListener("click", loadSeasons);
@@ -382,11 +480,39 @@
     field("season_poster").value = "";
     showError("season", "", seasonNumber);
     if (tmdbId.value) updatePreview();
+    else syncLivePreview();
   });
-  date.addEventListener("input", () => showError("date", "", date));
-  field("year").addEventListener("input", () => showError("year", "", field("year")));
-  new MutationObserver(() => showError("rating", "", ratingGroup))
-    .observe(field("rating"), { attributes: true, attributeFilter: ["value"] });
+  date.addEventListener("input", () => {
+    showError("date", "", date);
+    syncLivePreview();
+  });
+  form.querySelectorAll("[data-date-offset]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const offsetDays = parseInt(btn.getAttribute("data-date-offset") || "0", 10);
+      const target = new Date();
+      target.setDate(target.getDate() + offsetDays);
+      const month = String(target.getMonth() + 1).padStart(2, "0");
+      const day = String(target.getDate()).padStart(2, "0");
+      date.value = [target.getFullYear(), month, day].join("-");
+      showError("date", "", date);
+      syncLivePreview();
+    });
+  });
+  field("year").addEventListener("input", () => {
+    showError("year", "", field("year"));
+    syncLivePreview();
+  });
+  director.addEventListener("input", syncLivePreview);
+  if (cinemaInput) cinemaInput.addEventListener("change", syncLivePreview);
+  if (rewatchInput) rewatchInput.addEventListener("change", syncLivePreview);
+  new MutationObserver(() => {
+    showError("rating", "", ratingGroup);
+    syncLivePreview();
+  }).observe(field("rating"), { attributes: true, attributeFilter: ["value"] });
+  form.querySelectorAll(".sentiment-option").forEach((btn) => {
+    btn.addEventListener("click", () => setTimeout(syncLivePreview, 0));
+    btn.addEventListener("keydown", () => setTimeout(syncLivePreview, 0));
+  });
 
   form.addEventListener("submit", (event) => {
     if (saveButton.disabled) {
@@ -420,6 +546,9 @@
   });
 
   renderTitleMode();
+  if (mode.value === "search" && !tmdbId.value && title.value.trim().length >= 2) {
+    scheduleSearch();
+  }
   if (!byId("error-rating").hidden) ratingGroup.setAttribute("aria-invalid", "true");
   form.querySelector(".watch-save-error")?.focus();
 })();

@@ -266,11 +266,21 @@ body.discover-map-page::before {
 .discover-rec-modes {
   display: inline-flex;
   flex-shrink: 0;
+  max-width: 100%;
   gap: 18px;
   border: 0;
   border-radius: 0;
+  margin-bottom: -1px;
   background: transparent;
-  overflow: visible;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.discover-projections::-webkit-scrollbar,
+.discover-rec-modes::-webkit-scrollbar {
+  display: none;
 }
 
 .discover-main :is(.discover-projections, .discover-rec-modes) button {
@@ -284,7 +294,6 @@ body.discover-map-page::before {
   border: 0;
   border-bottom: 2px solid transparent;
   border-radius: 0;
-  margin-bottom: -1px;
   background: transparent;
   color: var(--obs-muted);
   font: 600 0.78rem/1.2 var(--font-mono);
@@ -1799,7 +1808,7 @@ body.discover-map-page::before {
   }
   .discover-rec-modes {
     width: 100%;
-    overflow-x: auto;
+    gap: 14px;
   }
   .discover-filters:not([open]) {
     flex: 0 0 auto;

@@ -24,18 +24,24 @@ def login():
         return redirect("/home")
 
     if request.method == "POST":
-        email = request.form["email"]
-        password = request.form["password"]
+        email = (request.form.get("email") or "").strip()
+        password = request.form.get("password") or ""
 
         if not email or not password:
-            flash("Email and password are required!", category="error")
-            return render_template("auth/login.html")
+            return render_template(
+                "auth/login.html",
+                email=email,
+                error="Email and password are required.",
+            )
 
         try:
             users = load_users_from_email(email)
         except Exception:
-            users = []
-            flash("Something went wrong, please try again", category="error")
+            return render_template(
+                "auth/login.html",
+                email=email,
+                error="Something went wrong, please try again.",
+            )
 
         if users:
             user_data = users[0]
@@ -47,12 +53,18 @@ def login():
                 session["email"] = user_data["email"]
                 flash("Logged in successfully!", category="success")
                 return redirect("/home")
-            else:
-                flash("Incorrect username or password!", category="error")
-        else:
-            flash("No account found for this email!", category="error")
+            return render_template(
+                "auth/login.html",
+                email=email,
+                error="Incorrect email or password.",
+            )
+        return render_template(
+            "auth/login.html",
+            email=email,
+            error="No account found for this email.",
+        )
 
-    return render_template("auth/login.html")
+    return render_template("auth/login.html", email="")
 
 
 # ---------------------------------------------------------------------------
@@ -63,34 +75,58 @@ def login():
 def register():
     """Create a new user account."""
     if request.method == "POST":
-        email = request.form.get("email")
-        name = request.form.get("username")
-        password = request.form.get("password")
-        confirm_password = request.form.get("confirm_password")
+        email = (request.form.get("email") or "").strip()
+        name = (request.form.get("username") or "").strip()
+        password = request.form.get("password") or ""
+        confirm_password = request.form.get("confirm_password") or ""
 
         if not email or len(email) < 4:
-            flash("Please provide a valid email address (at least 4 characters)", category="error")
-            return render_template("auth/register.html")
+            return render_template(
+                "auth/register.html",
+                email=email,
+                username=name,
+                error="Please provide a valid email address (at least 4 characters).",
+            )
 
         if not name or len(name) < 2:
-            flash("Username must be at least 2 characters long", category="error")
-            return render_template("auth/register.html")
+            return render_template(
+                "auth/register.html",
+                email=email,
+                username=name,
+                error="Username must be at least 2 characters long.",
+            )
 
         if not password or len(password) < 3:
-            flash("Password must be at least 3 characters long", category="error")
-            return render_template("auth/register.html")
+            return render_template(
+                "auth/register.html",
+                email=email,
+                username=name,
+                error="Password must be at least 3 characters long.",
+            )
 
         if password != confirm_password:
-            flash("Passwords do not match", category="error")
-            return render_template("auth/register.html")
+            return render_template(
+                "auth/register.html",
+                email=email,
+                username=name,
+                error="Passwords do not match.",
+            )
 
         if load_users_from_email(email):
-            flash("An account with this email already exists", category="error")
-            return render_template("auth/register.html")
+            return render_template(
+                "auth/register.html",
+                email=email,
+                username=name,
+                error="An account with this email already exists.",
+            )
 
         if load_users_from_username(name):
-            flash("Username is already taken, please choose a different one", category="error")
-            return render_template("auth/register.html")
+            return render_template(
+                "auth/register.html",
+                email=email,
+                username=name,
+                error="Username is already taken, please choose a different one.",
+            )
 
         try:
             hashed = generate_password_hash(password, method="scrypt")
@@ -108,9 +144,14 @@ def register():
             flash("Your account has been created successfully!", category="success")
             return redirect("/home")
         except Exception:
-            flash("An error occurred while creating your account. Please try again.", category="error")
+            return render_template(
+                "auth/register.html",
+                email=email,
+                username=name,
+                error="An error occurred while creating your account. Please try again.",
+            )
 
-    return render_template("auth/register.html")
+    return render_template("auth/register.html", email="", username="")
 
 
 # ---------------------------------------------------------------------------

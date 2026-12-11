@@ -5,7 +5,7 @@ from datetime import date
 from flask import Blueprint, abort, current_app, flash, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 
-from database import insert_movies, remove_movie_by_id, update_movie
+from database import get_movie_by_id, insert_movies, remove_movie_by_id, update_movie
 from extensions import cache, limiter
 from services import tmdb_service
 from utils import clean_and_capitalize_name
@@ -79,9 +79,17 @@ def _watch_metadata(form, tmdb_id, season_number):
 @login_required
 @limiter.limit("100 per hour")
 def add_movie():
-    form = {field: request.form.get(field, "").strip() for field in _ADD_WATCH_FIELDS}
     if request.method == "GET":
+        form = {field: "" for field in _ADD_WATCH_FIELDS}
+        for key in ("title", "director", "year", "date", "tv"):
+            val = request.args.get(key, "").strip()
+            if val:
+                form[key] = val
+        if form["tv"] not in ("0", "1"):
+            form["tv"] = "0"
         return render_template("library/add_movie.html", form=form, errors={})
+
+    form = {field: request.form.get(field, "").strip() for field in _ADD_WATCH_FIELDS}
 
     errors = {}
     tmdb_id = request.form.get("tmdb_id", type=int) if form["mode"] == "search" else None
@@ -213,39 +221,236 @@ def remove_movie():
 # Edit
 # ---------------------------------------------------------------------------
 
+def _safe_next_url(raw_next, fallback="/home"):
+    if not raw_next or not isinstance(raw_next, str):
+        return fallback
+    candidate = raw_next.strip()
+    if candidate.startswith("/") and not candidate.startswith("//"):
+        return candidate
+    return fallback
+
+
+def _normalize_rating_5(raw_rating):
+    try:
+        value = int(float(raw_rating))
+    except (TypeError, ValueError):
+        return 3
+    if value > 5:
+        value = (value + 1) // 2
+    return max(1, min(5, value))
+
+
+def _iso_date_prefix(raw_date):
+    if not raw_date:
+        return ""
+    text = str(raw_date).strip()
+    return text[:10] if len(text) >= 10 else text
+
+
+def _build_edit_form_from_entry(entry):
+    return {
+        "movie_id": str(entry.get("id") or ""),
+        "movie": entry.get("movie") or "",
+        "director": entry.get("director") or "",
+        "year": str(entry.get("p_year") or ""),
+        "date": _iso_date_prefix(entry.get("v_date")),
+        "rating": str(_normalize_rating_5(entry.get("rating"))),
+        "genre": entry.get("genre") or "",
+        "tv": "1" if int(entry.get("tv_show") or 0) == 1 else "0",
+        "cinema": "1" if int(entry.get("cinema") or 0) == 1 else "0",
+        "rewatch": "1" if int(entry.get("rewatch") or 0) == 1 else "0",
+        "poster": entry.get("poster") or "",
+        "tmdb_id": "",
+        "poster_url": "",
+        "season_poster": "",
+    }
+
+
+def _resolve_edit_metadata(existing, title, p_year, tv_show, genre, tmdb_id, poster_url, season_poster, refresh_tmdb):
+    poster = existing.get("poster") or ""
+    resolved_genre = genre
+
+    chosen_poster = _tmdb_poster(season_poster) or _tmdb_poster(poster_url)
+    if tmdb_id and tmdb_id > 0:
+        if chosen_poster:
+            poster = chosen_poster
+        if tv_show == "1":
+            series = tmdb_service.get_tv_series_seasons(tmdb_id) or {}
+            if not chosen_poster and series.get("poster"):
+                poster = series["poster"]
+            if not resolved_genre and series.get("genre"):
+                resolved_genre = series["genre"]
+        else:
+            details = tmdb_service.get_movie_details(
+                title, str(p_year), tmdb_id=tmdb_id, exact_only=True,
+            ) or {}
+            detail_poster = details.get("poster")
+            if not chosen_poster and detail_poster and "placeholder" not in detail_poster and "placehold.co" not in detail_poster:
+                poster = detail_poster
+            if not resolved_genre and details.get("genre"):
+                resolved_genre = details["genre"]
+    elif refresh_tmdb:
+        if tv_show == "1":
+            details = tmdb_service.get_tv_details(title, str(p_year), 1) or {}
+        else:
+            details = tmdb_service.get_movie_details(title, str(p_year)) or {}
+        fetched_poster = details.get("poster")
+        if fetched_poster and "placeholder" not in fetched_poster and "placehold.co" not in fetched_poster:
+            poster = fetched_poster
+        if not resolved_genre and details.get("genre"):
+            resolved_genre = details["genre"]
+
+    return poster or _NO_POSTER, resolved_genre
+
+
 @movies_bp.route("/edit_movie", methods=["GET", "POST"])
 @login_required
-@limiter.limit("30 per hour")
+@limiter.limit("60 per hour")
 def edit_movie():
+    next_url = _safe_next_url(request.values.get("next"), fallback="/home")
+
     if request.method == "GET":
-        return render_template("library/edit_movie.html")
+        movie_id = request.args.get("movie_id", type=int)
+        if movie_id is not None and movie_id > 0:
+            entry = get_movie_by_id(movie_id, current_user.id)
+            if not entry:
+                abort(404)
+            form = _build_edit_form_from_entry(entry)
+        elif request.args.get("movie"):
+            form = {
+                "movie_id": request.args.get("movie_id", "").strip(),
+                "movie": request.args.get("movie", "").strip(),
+                "director": request.args.get("director", "").strip(),
+                "year": request.args.get("year", "").strip(),
+                "date": _iso_date_prefix(request.args.get("date", "")),
+                "rating": str(_normalize_rating_5(request.args.get("rating", 3))),
+                "genre": request.args.get("genre", "").strip(),
+                "tv": "1" if request.args.get("tv") == "1" else "0",
+                "cinema": "1" if request.args.get("cinema") == "1" else "0",
+                "rewatch": "1" if request.args.get("rewatch") == "1" else "0",
+                "poster": request.args.get("poster", "").strip(),
+                "tmdb_id": "",
+                "poster_url": "",
+                "season_poster": "",
+            }
+        else:
+            flash("Select a movie to edit.", category="error")
+            return redirect(next_url)
+
+        return render_template(
+            "library/edit_movie.html",
+            form=form,
+            errors={},
+            next_url=next_url,
+            today_iso=date.today().isoformat(),
+        )
 
     movie_id = request.form.get("movie_id", type=int)
     if movie_id is None or movie_id <= 0:
         abort(400, "A valid movie ID is required")
 
-    title = request.form["movie"]
-    director = request.form["director"]
-    p_year = request.form["year"]
-    rating = request.form["rating"]
-    tv_show = request.form["tv"]
+    existing = get_movie_by_id(movie_id, current_user.id)
+    if not existing:
+        abort(404)
 
-    if tv_show == "1":
-        details = tmdb_service.get_tv_details(title, p_year, 1)
-    else:
-        details = tmdb_service.get_movie_details(title, p_year)
+    is_full_form = request.form.get("edit_form") == "1"
+    title = request.form.get("movie", "").strip()
+    director = request.form.get("director", "").strip()
+    year_raw = request.form.get("year", "").strip()
+    rating_raw = request.form.get("rating", "").strip()
+    date_raw = request.form.get("date", "").strip()
+    genre = request.form.get("genre", "").strip() if "genre" in request.form else (existing.get("genre") or "")
+    tv_show = "1" if request.form.get("tv") == "1" else "0"
+    cinema_flag = (request.form.get("cinema") == "1") if is_full_form else bool(existing.get("cinema"))
+    rewatch_flag = (request.form.get("rewatch") == "1") if is_full_form else bool(existing.get("rewatch"))
+    tmdb_id = request.form.get("tmdb_id", type=int)
+    poster_url = request.form.get("poster_url", "").strip()
+    season_poster = request.form.get("season_poster", "").strip()
+    refresh_tmdb = request.form.get("refresh_tmdb") == "1"
 
-    poster = (details or {}).get("poster") or _NO_POSTER
+    submitted_form = {
+        "movie_id": str(movie_id),
+        "movie": title,
+        "director": director,
+        "year": year_raw,
+        "date": date_raw or _iso_date_prefix(existing.get("v_date")),
+        "rating": rating_raw or str(_normalize_rating_5(existing.get("rating"))),
+        "genre": genre,
+        "tv": tv_show,
+        "cinema": "1" if cinema_flag else "0",
+        "rewatch": "1" if rewatch_flag else "0",
+        "poster": _tmdb_poster(season_poster) or _tmdb_poster(poster_url) or existing.get("poster") or "",
+        "tmdb_id": str(tmdb_id or ""),
+        "poster_url": poster_url,
+        "season_poster": season_poster,
+    }
+
+    errors = {}
+    if not title:
+        errors["movie"] = "Enter a title."
+
+    year_val = None
+    try:
+        year_val = int(year_raw)
+        if len(year_raw) != 4 or year_val < 1880 or year_val > 2035:
+            raise ValueError
+    except ValueError:
+        errors["year"] = "Enter a four-digit release year (1880–2035)."
+
+    if rating_raw not in {"1", "2", "3", "4", "5"}:
+        errors["rating"] = "Choose a rating from 1 to 5."
+
+    v_date_val = None
+    if date_raw:
+        try:
+            parsed_date = date.fromisoformat(date_raw).isoformat()
+            if parsed_date != date_raw:
+                raise ValueError
+            v_date_val = parsed_date
+        except ValueError:
+            errors["date"] = "Enter a valid watch date."
+
+    if errors:
+        return render_template(
+            "library/edit_movie.html",
+            form=submitted_form,
+            errors=errors,
+            next_url=next_url,
+            today_iso=date.today().isoformat(),
+        ), 400
+
+    poster, resolved_genre = _resolve_edit_metadata(
+        existing, title, year_val, tv_show, genre, tmdb_id, poster_url, season_poster, refresh_tmdb,
+    )
 
     try:
-        updated = update_movie(movie_id, current_user.id, title, director, p_year, rating, poster, tv_show)
+        updated = update_movie(
+            movie_id,
+            current_user.id,
+            title,
+            director,
+            year_val,
+            int(rating_raw),
+            poster,
+            tv_show,
+            v_date=v_date_val,
+            genre=resolved_genre if ("genre" in request.form or resolved_genre != existing.get("genre")) else None,
+            cinema=cinema_flag if is_full_form else None,
+            rewatch=rewatch_flag if is_full_form else None,
+        )
     except Exception:
         current_app.logger.exception("Error updating movie")
-        flash("Could not update movie", "error")
-        return redirect("/home")
+        errors["save"] = "Could not save changes. Try again."
+        return render_template(
+            "library/edit_movie.html",
+            form=submitted_form,
+            errors=errors,
+            next_url=next_url,
+            today_iso=date.today().isoformat(),
+        ), 500
     if not updated:
         abort(404)
 
     _clear_user_cache()
-    flash("Movie updated", category="success")
-    return redirect("/home")
+    flash(f"Updated {title}.", category="success")
+    return redirect(next_url, code=303)
